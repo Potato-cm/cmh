@@ -10,7 +10,7 @@ export class SimProtocolError extends Error {
   }
 }
 
-const MAX_BODY_BYTES = 64 * 1024
+const MAX_BODY_BYTES = 256 * 1024
 const BEARER = 'Bearer '
 
 /** Phone logging keeps only the first three and last four digits.
