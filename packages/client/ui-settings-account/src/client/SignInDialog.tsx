@@ -5,6 +5,7 @@ import type { AccountSnapshot } from './AccountSection.tsx'
 import type { SignInAttemptId } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { MobileworkView } from '@deepseek-ai/dsh-mobilework-account/types'
 import type { SimSignInOperations } from './sim-contract.ts'
+import { SimSlider } from './SimSlider.tsx'
 import type { AccountKey } from './locales.ts'
 import { authorizeUrlWithTheme } from './authorize-url.ts'
 import css from './SignInDialog.module.css'
@@ -50,6 +51,7 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
   const waiting = active && !error
   const committing = phase === 'committing'
   useEffect(() => { if (account.view?.status === 'credential-stored') close() }, [account.view?.status, close])
+  useEffect(() => { setAnt(''); setDogJson('') }, [simView?.attempt?.slider?.id])
   const run = async (action: () => Promise<void>) => {
     setBusy(true)
     setFailed(false)
@@ -114,12 +116,13 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
         {simPhase !== 'slider-required' && <input className={css.input} data-sim-phone type="tel" inputMode="tel"
           autoComplete="tel" aria-label={t('simPhoneLabel')} placeholder={t('simPhonePlaceholder')}
           value={phone} onChange={event => { setPhone(event.target.value) }} />}
-        {simPhase === 'slider-required' && <>
-          <input className={css.input} data-sim-ant aria-label={t('simAntLabel')} placeholder={t('simAntLabel')}
-            value={ant} onChange={event => { setAnt(event.target.value) }} />
-          <input className={css.input} data-sim-dog aria-label={t('simDogLabel')} placeholder={t('simDogLabel')}
-            value={dogJson} onChange={event => { setDogJson(event.target.value) }} />
-        </>}
+        {simPhase === 'slider-required' && simView?.attempt?.slider && <SimSlider
+          ant={simView.attempt.slider.id}
+          captcha={simView.attempt.slider.captcha}
+          hint={t('simSliderPrompt')}
+          solvedHint={t('simSliderSolved')}
+          onSolved={challenge => { setAnt(challenge.ant); setDogJson(challenge.dogJson) }}
+        />}
       </> : waiting ? <p className={css.description}>
         {t('browserPrompt')}<button type="button" className={css.link} disabled={!authorizeUrl}
           onClick={authorizeUrl ? () => { void copyLink(authorizeUrl) } : undefined}>
@@ -136,7 +139,7 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
         {t(tab === 'sim' ? (simWaiting ? 'cancel' : 'simUseBrowser') : active ? 'cancel' : 'addApiKey')}
       </Button>
       <Button variant="primary" className={css.primaryButton} disabled={tab === 'sim'
-        ? simBusy || (simPhase !== 'slider-required' && phone.trim() === '')
+        ? simBusy || (simPhase === 'slider-required' ? dogJson === '' : phone.trim() === '')
         : busy || committing || waiting || account.view === undefined}
       aria-label={tab === 'sim' ? undefined : waiting ? t('waiting') : undefined}
       onClick={() => { if (tab === 'sim') void startSim(); else void run(retry) }}>

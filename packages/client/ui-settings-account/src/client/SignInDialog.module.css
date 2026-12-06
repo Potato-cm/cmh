@@ -12,6 +12,14 @@
 .secondaryButton { padding: 0 14px; --dsh-button-outline-color: var(--dsw-alias-border-l2); }
 .description { margin: 0; padding: 0 24px; font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-primary); }
 .input { box-sizing: border-box; width: calc(100% - 48px); margin: 12px 24px 0; padding: 8px 12px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 14px; line-height: 22px; }
+.slider { box-sizing: border-box; width: calc(100% - 48px); margin: 12px 24px 0; }
+.sliderCanvas { position: relative; width: 100%; max-width: 300px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-base); }
+.sliderBackground { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sliderTemplate { position: absolute; top: 0; left: 0; opacity: 0.85; pointer-events: none; }
+.sliderTrack { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; height: 40px; touch-action: none; cursor: grab; outline: none; user-select: none; }
+.sliderTrack:focus-visible { box-shadow: inset 0 0 0 2px var(--dsw-alias-border-inverted); }
+.sliderHandle { box-sizing: border-box; width: 48px; height: 40px; border: 0.5px solid var(--dsw-alias-border-inverted); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-skeleton); }
+.sliderHint { margin: 8px 0 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-primary); }
 .link { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .spinner { flex: none; animation: spin 1s linear infinite; }
 .primaryButton:has(.spinner) { opacity: 1; }

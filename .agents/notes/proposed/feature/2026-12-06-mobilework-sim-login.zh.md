@@ -154,6 +154,6 @@ Host 服务暴露自己的 namespace 下的 Remote 方法 `startSimSignIn`、`ca
 
 把 MobileWork 服务纳入 base bundle 会改变每个已发布 profile，并使 SIM 成为新用户看到的第一个登录方式。既有 DeepSeek 用户需要可见的浏览器回退和 upgrade guide；把默认当成唯一方式会让依赖 DeepSeek 专属路由的用户无法继续工作。
 
-天爱滑块的渲染层源码不在 MobileWork 解包快照中，`4006` 分支需要 dsh 侧组件或复用已有验证码 provider；否则默认流程无法在生产环境完成。安装包合法性校验绑定 MobileWork 客户端版本，而 dsh 不是 MobileWork 安装包；若保持 fail-closed，除非后端接受 `clientVersion`，或通过显式配置决策关闭该校验，否则所有 dsh 客户端都可能被拒绝。
+天爱滑块已在账号设置页中实现，`4006` 分支不再依赖外部验证码 provider；其拖拽轨迹必须持续匹配后端期望的 `dog` 结构。安装包合法性校验绑定 MobileWork 客户端版本，而 dsh 不是 MobileWork 安装包；若保持 fail-closed，除非后端接受 `clientVersion`，或通过显式配置决策关闭该校验，否则所有 dsh 客户端都可能被拒绝。
 
 提交的 token 在 moma LLM 方案落地前没有运行时消费方，因此本变更建立身份，但无法验证端到端产品价值。验证只能依赖 grant 与延后的 token 检查；后续方案必须先定义 kind、请求头和模型路由，才能在生产中使用该 token。
