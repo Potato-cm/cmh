@@ -172,8 +172,12 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 function parseToken(data: unknown): SimTokenData | null {
   if (typeof data !== 'object' || data === null) return null
   const record = data as Record<string, unknown>
-  if (typeof record.token !== 'string' || !record.token) return null
-  const token = record.token.startsWith(BEARER) ? record.token.slice(BEARER.length) : record.token
+  if (typeof record.token !== 'string') return null
+  const raw = record.token.trim()
+  if (!raw) return null
+  const match = /^bearer\s+(.+)$/i.exec(raw)
+  const token = match?.[1]?.trim() || raw
+  if (!token) return null
   const user = typeof record.user === 'object' && record.user !== null
     ? record.user as Record<string, string | number | boolean | null>
     : undefined
