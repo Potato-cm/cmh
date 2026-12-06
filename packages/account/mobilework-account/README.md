@@ -22,7 +22,7 @@ The token is a MobileWork/九天 credential, not a DeepSeek credential. It is ne
 
 ## Use this package
 
-Configure `baseUrl` with the full auth mount path and `clientId` from the deployment. The default bundle reads them from `OIDC_BASE_URL`, `OIDC_CLIENT_ID`, and `X_MW_VERSION`; a profile that leaves them empty still loads, but a SIM attempt immediately reports a configuration error.
+Configure `baseUrl` with the full auth mount path and the SIM/SMS `clientId`, not the OIDC authorization client ID. The default bundle reads them from `OIDC_BASE_URL`, `MOBILEWORK_SIM_CLIENT_ID` (or `SMS_CLIENT_ID`), and `MOBILEWORK_PRODUCT_VERSION` (or `X_MW_VERSION`); a profile that leaves them empty still loads, but a SIM attempt immediately reports a configuration error.
 
 `baseUrl` is the auth origin plus its mount path, for example `http://host:port/mw2yunxi/rbacmgr/api`. The model gateway is not consumed by this package; a later integration owns that route.
 

@@ -22,7 +22,7 @@ kind: "package-reference"
 
 ## 使用本包
 
-配置包含完整挂载路径的 `baseUrl` 和部署方的 `clientId`。默认 bundle 从 `OIDC_BASE_URL`、`OIDC_CLIENT_ID` 和 `X_MW_VERSION` 读取；未配置的 profile 仍可加载，但 SIM 登录会立即报告配置错误。
+配置包含完整挂载路径的 `baseUrl` 和 SIM/SMS 专用的 `clientId`，不要使用 OIDC 授权 client ID。默认 bundle 从 `OIDC_BASE_URL`、`MOBILEWORK_SIM_CLIENT_ID`（或 `SMS_CLIENT_ID`）和 `MOBILEWORK_PRODUCT_VERSION`（或 `X_MW_VERSION`）读取；未配置的 profile 仍可加载，但 SIM 登录会立即报告配置错误。
 
 `baseUrl` 是认证 origin 加挂载路径，例如 `http://host:port/mw2yunxi/rbacmgr/api`。本包不消费模型网关地址，该路由由后续集成负责。
 

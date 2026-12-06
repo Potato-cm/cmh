@@ -121,8 +121,8 @@
       name: '@deepseek-ai/dsh-mobilework-account'
       config:
         baseUrl: !!js "process.env.OIDC_BASE_URL || ''"
-        clientId: !!js "process.env.OIDC_CLIENT_ID || ''"
-        clientVersion: !!js "process.env.X_MW_VERSION || ''"
+        clientId: !!js "process.env.MOBILEWORK_SIM_CLIENT_ID || process.env.SMS_CLIENT_ID || ''"
+        clientVersion: !!js "process.env.MOBILEWORK_PRODUCT_VERSION || process.env.X_MW_VERSION || ''"
 
     - id: deepseek-account
       name: '@deepseek-ai/dsh-deepseek-account'
