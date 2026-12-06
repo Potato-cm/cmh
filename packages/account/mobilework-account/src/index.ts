@@ -219,7 +219,7 @@ export class MobileworkAccount extends TypertRemoteService {
         return
       }
       this.update(attempt, 'committing')
-      await finishLogin(this.config, polled.data.token, session.signal)
+      await finishLogin(this.config, polled.data, session.signal)
       await session.commit({
         kind: 'grant',
         payload: {

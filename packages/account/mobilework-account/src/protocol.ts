@@ -183,6 +183,7 @@ function parseToken(data: unknown): SimTokenData | null {
     : undefined
   return {
     token,
+    rawToken: raw,
     ...(typeof record.tokenHead === 'string' ? { tokenHead: record.tokenHead } : {}),
     ...(user === undefined ? {} : { user }),
   }
@@ -227,12 +228,12 @@ export async function pollResult(config: ResolvedConfig, phone: string, state: s
   throw new SimProtocolError('timeout', 'SIM confirmation timed out')
 }
 
-async function getAuthorized(url: string, token: string, config: ResolvedConfig, signal: AbortSignal): Promise<Envelope> {
+async function getAuthorized(url: string, authorization: string, config: ResolvedConfig, signal: AbortSignal): Promise<Envelope> {
   let response: Response
   try {
     response = await fetch(url, {
       method: 'GET',
-      headers: { Authorization: `${BEARER}${token}` },
+      headers: { Authorization: authorization },
       signal: requestSignal(signal, config.requestTimeoutMs),
       redirect: 'error',
     })
@@ -245,13 +246,37 @@ async function getAuthorized(url: string, token: string, config: ResolvedConfig,
 
 /** Fail-closed profile and installation checks shared by every login channel.
  * @param config - resolved deployment configuration.
- * @param token - normalized MobileWork access token.
+ * @param tokenData - normalized token plus its original shape.
  * @param signal - caller cancellation signal.
  * @returns resolves when all blocking checks pass.
  */
-export async function finishLogin(config: ResolvedConfig, token: string, signal: AbortSignal): Promise<void> {
-  const info = await getAuthorized(`${config.baseUrl}/gm/user/mw/info`, token, config, signal)
-  if (info.code !== 200) throw new SimProtocolError('rejected', info.message || 'profile request was rejected')
+export async function finishLogin(config: ResolvedConfig, tokenData: SimTokenData, signal: AbortSignal): Promise<void> {
+  const candidates = [`${BEARER}${tokenData.token}`]
+  if (tokenData.rawToken !== undefined && !candidates.includes(tokenData.rawToken)) candidates.push(tokenData.rawToken)
+  if (tokenData.tokenHead !== undefined) {
+    const composed = `${tokenData.tokenHead.trim()} ${tokenData.token}`
+    if (!candidates.includes(composed)) candidates.push(composed)
+  }
+  let info: Envelope | undefined
+  let lastError: unknown
+  for (const [index, candidate] of candidates.entries()) {
+    try {
+      const response = await getAuthorized(`${config.baseUrl}/gm/user/mw/info`, candidate, config, signal)
+      if (response.code === 200) {
+        info = response
+        console.info('[mobilework-account] userinfo token shape accepted', { candidate: index + 1 })
+        break
+      }
+      lastError = new SimProtocolError('rejected', response.message || 'profile request was rejected')
+    } catch (error) {
+      if (signal.aborted) throw error
+      lastError = error
+    }
+  }
+  if (info === undefined) {
+    if (lastError instanceof Error) throw lastError
+    throw new SimProtocolError('rejected', 'profile request was rejected')
+  }
   const profile = info.data as { beta?: unknown } | null
   const beta = profile?.beta === true
 

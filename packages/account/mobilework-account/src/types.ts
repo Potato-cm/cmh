@@ -52,6 +52,8 @@ export interface MobileworkView {
 /** Token envelope from the SIM result endpoint. */
 export interface SimTokenData {
   readonly token: string
+  /** Original token string before prefix normalization. */
+  readonly rawToken?: string | undefined
   readonly tokenHead?: string | undefined
   readonly user?: Record<string, string | number | boolean | null> | undefined
 }

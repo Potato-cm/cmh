@@ -143,21 +143,37 @@ it('finishes login fail-closed while treating the encrypted profile as best-effo
     if (init?.method === 'POST') throw new Error('encrypted profile unavailable')
     return envelope(200, { id: 1 })
   })
-  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), 'token', controller.signal)).resolves.toBeUndefined()
+  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBeUndefined()
 
   mockFetch((url) => url.includes('webversion') ? envelope(403) : envelope(200, { beta: true }))
-  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), 'token', controller.signal)).resolves.toBeUndefined()
+  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBeUndefined()
 
   mockFetch(() => envelope(403, null, 'no profile'))
-  await expect(finishLogin(config(), 'token', controller.signal)).rejects.toMatchObject({ code: 'rejected' })
+  await expect(finishLogin(config(), { token: 'token' }, controller.signal)).rejects.toMatchObject({ code: 'rejected' })
   mockFetch((url) => url.includes('webversion') ? envelope(403, null, 'not allowed') : envelope(200, {}))
-  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), 'token', controller.signal)).rejects.toMatchObject({ code: 'rejected' })
+  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).rejects.toMatchObject({ code: 'rejected' })
   mockFetch((url) => url.includes('webversion') ? envelope(200, {}) : new Response('down', { status: 503 }))
-  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), 'token', controller.signal)).rejects.toMatchObject({ code: 'network' })
+  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).rejects.toMatchObject({ code: 'network' })
 
   const aborted = new AbortController()
   aborted.abort()
-  await expect(finishLogin(config(), 'token', aborted.signal)).rejects.toBeDefined()
+  await expect(finishLogin(config(), { token: 'token' }, aborted.signal)).rejects.toBeDefined()
+})
+
+it('accepts the raw authorization shape when the normalized token is rejected', async () => {
+  const controller = new AbortController()
+  let userinfoCalls = 0
+  mockFetch((url, init) => {
+    if (url.includes('/gm/user/mw/info') && init?.method === 'GET') {
+      userinfoCalls += 1
+      return userinfoCalls === 1 ? envelope(401, null, 'token expired') : envelope(200, { id: 1 })
+    }
+    return envelope(0, {})
+  })
+  await expect(finishLogin(config(), {
+    token: 'token', rawToken: 'bearer token', tokenHead: 'Bearer',
+  }, controller.signal)).resolves.toBeUndefined()
+  expect(userinfoCalls).toBe(2)
 })
 
 it('stores a validated grant after a complete SIM login', async () => {
@@ -248,10 +264,10 @@ it('covers protocol fallbacks for malformed and transient responses', async () =
     .toEqual({ kind: 'error', message: 'SIM login was rejected' })
 
   mockFetch((url) => url.includes('webversion') ? envelope(403) : envelope(200))
-  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), 'token', controller.signal))
+  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal))
     .rejects.toMatchObject({ code: 'rejected' })
   mockFetch(() => { throw new Error('down') })
-  await expect(finishLogin(config(), 'token', controller.signal)).rejects.toMatchObject({ code: 'network' })
+  await expect(finishLogin(config(), { token: 'token' }, controller.signal)).rejects.toMatchObject({ code: 'network' })
 
   const aborted = new AbortController()
   aborted.abort()
