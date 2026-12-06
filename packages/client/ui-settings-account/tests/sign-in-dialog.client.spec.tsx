@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, act } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AccountView, SignInAttemptId } from '@deepseek-ai/dsh-deepseek-account/types'
+import type { MobileworkView } from '@deepseek-ai/dsh-mobilework-account/types'
 import { SignInDialog } from '../src/client/SignInDialog.tsx'
 import { en, zh } from '../src/client/locales.ts'
 
@@ -211,4 +212,36 @@ it('does not reuse network advice for a subsequent start failure', async () => {
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.retry })) })
   expect(screen.getByText(en.failed)).toBeTruthy()
   expect(screen.queryByText(en.noResponse)).toBeNull()
+})
+
+it('submits the slider trace as soon as the handle is released', async () => {
+  const slider: MobileworkView = {
+    status: 'signed-out',
+    attempt: {
+      id: 'sim-attempt', phase: 'slider-required', phone: '150***9523',
+      slider: {
+        id: 'slide-1',
+        captcha: {
+          type: 'SLIDER', backgroundImage: 'data:image/jpeg;base64,bg', templateImage: 'data:image/png;base64,tpl',
+          backgroundImageWidth: 600, backgroundImageHeight: 360, templateImageWidth: 110, templateImageHeight: 360,
+        },
+      },
+    },
+  }
+  const waiting: MobileworkView = {
+    status: 'signed-out',
+    attempt: { id: 'sim-attempt', phase: 'waiting-confirmation', phone: '150***9523' },
+  }
+  const start = vi.fn().mockResolvedValueOnce(slider).mockResolvedValueOnce(waiting)
+  const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => slider) } }
+  render(<SignInDialog {...props} />)
+  fireEvent.change(screen.getByLabelText(en.simPhoneLabel), { target: { value: '15005059523' } })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.simSignIn })) })
+  const handle = screen.getByRole('slider')
+  handle.getBoundingClientRect = () => ({ left: 0, width: 300, right: 300, top: 0, bottom: 40, height: 40, x: 0, y: 0, toJSON: () => ({}) })
+  fireEvent.pointerDown(handle, { pointerId: 1, clientX: 0 })
+  fireEvent.pointerMove(handle, { pointerId: 1, clientX: 150 })
+  await act(async () => { fireEvent.pointerUp(handle, { pointerId: 1, clientX: 150 }) })
+  expect(start).toHaveBeenCalledTimes(2)
+  expect(start.mock.calls[1]?.[1]).toMatchObject({ ant: 'slide-1' })
 })

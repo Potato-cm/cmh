@@ -112,12 +112,13 @@ export function SimSlider({ ant, captcha, hint, solvedHint, onSolved }: {
       <img className={css.sliderBackground} src={captcha.backgroundImage} alt="" />
       <img className={css.sliderTemplate} src={captcha.templateImage} alt="" draggable={false}
         style={{ width: `${String(templateWidth)}px`, height: `${String(visualHeight)}px`, transform: `translateX(${String(position)}px)` }} />
-      <div ref={trackRef} className={css.sliderTrack} data-sim-slider role="slider" tabIndex={0}
-        aria-label={hint} aria-valuemin={0} aria-valuemax={MAX_POSITION} aria-valuenow={Math.round(position)}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp} onKeyDown={onKeyDown}>
-        <div className={css.sliderHandle} style={{ transform: `translateX(${String(position)}px)` }} />
-      </div>
+    </div>
+    <div ref={trackRef} className={css.sliderTrack} data-sim-slider role="slider" tabIndex={0}
+      aria-label={hint} aria-valuemin={0} aria-valuemax={MAX_POSITION} aria-valuenow={Math.round(position)}
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp} onKeyDown={onKeyDown}>
+      <div className={css.sliderTrackFill} style={{ width: `${String(position + HANDLE_WIDTH / 2)}px` }} />
+      <div className={css.sliderHandle} style={{ transform: `translateX(${String(position)}px)` }} />
     </div>
     <p className={css.sliderHint}>{solved ? solvedHint : hint}</p>
   </div>

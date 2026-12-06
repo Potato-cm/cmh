@@ -4,6 +4,7 @@ import { Button, IconCloseOutlineRegular, IconLoadingOutlineRegular, Modal } fro
 import type { AccountSnapshot } from './AccountSection.tsx'
 import type { SignInAttemptId } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { MobileworkView } from '@deepseek-ai/dsh-mobilework-account/types'
+import type { SimSignInChallenge } from '@deepseek-ai/dsh-mobilework-account/types'
 import type { SimSignInOperations } from './sim-contract.ts'
 import { SimSlider } from './SimSlider.tsx'
 import type { AccountKey } from './locales.ts'
@@ -78,12 +79,12 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
       setCopyResult({ messageKey: 'copiedLink' })
     } catch { setCopyResult({ messageKey: 'copyFailed' }) }
   }
-  const startSim = async () => {
+  const startSim = async (answer?: SimSignInChallenge) => {
     if (sim === undefined || simBusy) return
     setSimBusy(true)
     setSimFailed(false)
     try {
-      const challenge = ant || dogJson ? { ant, dogJson } : undefined
+      const challenge = answer ?? (ant || dogJson ? { ant, dogJson } : undefined)
       const state = await sim.start(phone, challenge)
       setSimView(state)
       if (state.status === 'credential-stored' || state.attempt?.phase === 'succeeded') close()
@@ -121,7 +122,11 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
           captcha={simView.attempt.slider.captcha}
           hint={t('simSliderPrompt')}
           solvedHint={t('simSliderSolved')}
-          onSolved={challenge => { setAnt(challenge.ant); setDogJson(challenge.dogJson) }}
+          onSolved={challenge => {
+            setAnt(challenge.ant)
+            setDogJson(challenge.dogJson)
+            void startSim(challenge)
+          }}
         />}
       </> : waiting ? <p className={css.description}>
         {t('browserPrompt')}<button type="button" className={css.link} disabled={!authorizeUrl}
