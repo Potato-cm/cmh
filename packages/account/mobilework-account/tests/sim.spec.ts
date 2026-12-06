@@ -12,6 +12,10 @@ import { headlessInteraction } from '../src/interaction.ts'
 import { finishLogin, maskPhone, pollResult, SimProtocolError, triggerPush, validateBaseUrl } from '../src/protocol.ts'
 
 const KEY = credentialKey('mobilework-account', 'default')
+const sliderCaptcha = {
+  type: 'SLIDER', backgroundImage: 'data:image/jpeg;base64,bg', templateImage: 'data:image/png;base64,tpl',
+  templateImageWidth: 110, templateImageHeight: 360,
+}
 const cleanups: Array<() => Promise<unknown>> = []
 afterEach(async () => {
   while (cleanups.length) await cleanups.pop()!()
@@ -52,7 +56,7 @@ async function fixture(options: Partial<ResolvedConfig> = config(), seed?: unkno
 
 function simBackend(code: number): void {
   mockFetch((url) => {
-    if (url.endsWith('/www/auth/login/sim')) return envelope(code, code === 4006 ? { id: 'slide', captcha: 'cap' } : 'state')
+    if (url.endsWith('/www/auth/login/sim')) return envelope(code, code === 4006 ? { id: 'slide', captcha: sliderCaptcha } : 'state')
     if (url.endsWith('/www/auth/login/sim/result')) return envelope(200, { token: 'Bearer raw-token', tokenHead: 'Bearer ' })
     if (url.endsWith('/gm/user/mw/info')) return envelope(200, { user: {} })
     return envelope(200, {})
@@ -76,7 +80,7 @@ it('parses push outcomes and reports bounded invalid responses', async () => {
   mockFetch((_url, init) => {
     expect(init?.headers).toMatchObject({ 'Content-Type': 'application/json', 'X-MW-Version': '1.0' })
     const body = JSON.parse(String(init?.body ?? '{}')) as { cat?: string }
-    if (body.cat === 'slider') return envelope(4006, { id: 'slide', captcha: 'cap' })
+    if (body.cat === 'slider') return envelope(4006, { id: 'slide', captcha: sliderCaptcha })
     if (body.cat === 'missing') return envelope(302, null)
     if (body.cat === 'broken') return envelope(4006, { id: 1 })
     if (body.cat === 'huge') return new Response('x'.repeat(70_000), { status: 200 })
@@ -87,7 +91,7 @@ it('parses push outcomes and reports bounded invalid responses', async () => {
   })
   expect(await triggerPush(cfg, '13800138000', undefined, controller.signal)).toEqual({ kind: 'state', state: 'state' })
   expect(await triggerPush(cfg, '13800138000', { ant: 'a', dog: { x: 1 } }, controller.signal)).toEqual({ kind: 'state', state: 'state' })
-  expect(await triggerPush(cfg, 'slider', undefined, controller.signal)).toEqual({ kind: 'slider', slider: { id: 'slide', captcha: 'cap' } })
+  expect(await triggerPush(cfg, 'slider', undefined, controller.signal)).toEqual({ kind: 'slider', slider: { id: 'slide', captcha: sliderCaptcha } })
   expect(await triggerPush(cfg, 'missing', undefined, controller.signal)).toMatchObject({ kind: 'error' })
   expect(await triggerPush(cfg, 'broken', undefined, controller.signal)).toMatchObject({ kind: 'error' })
   expect(await triggerPush(cfg, 'huge', undefined, controller.signal)).toMatchObject({ kind: 'error' })

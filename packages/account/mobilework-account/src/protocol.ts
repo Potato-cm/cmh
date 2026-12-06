@@ -1,6 +1,6 @@
 /** MobileWork SIM backend protocol. No response body or token is logged. */
 import type { ResolvedConfig } from './index.ts'
-import type { PollOutcome, PushOutcome, SimSignInErrorCode, SimSlider, SimTokenData } from './types.ts'
+import type { PollOutcome, PushOutcome, SimCaptcha, SimSignInErrorCode, SimSlider, SimTokenData } from './types.ts'
 
 /** Bounded protocol failure with a client-safe classification. */
 export class SimProtocolError extends Error {
@@ -123,10 +123,29 @@ export async function triggerPush(config: ResolvedConfig, phone: string,
   }
   if (envelope.code === 4006) {
     const record = envelope.data as { id?: unknown; captcha?: unknown } | null
-    if (typeof record?.id !== 'string' || typeof record?.captcha !== 'string') {
+    const value = record?.captcha
+    if (typeof record?.id !== 'string' || typeof value !== 'object' || value === null) {
       return { kind: 'error', message: 'SIM slider response is invalid' }
     }
-    const slider: SimSlider = { id: record.id, captcha: record.captcha }
+    const captcha = value as Partial<SimCaptcha>
+    if (typeof captcha.type !== 'string' || typeof captcha.backgroundImage !== 'string'
+      || typeof captcha.templateImage !== 'string') {
+      return { kind: 'error', message: 'SIM slider response is invalid' }
+    }
+    const slider: SimSlider = {
+      id: record.id,
+      captcha: {
+        type: captcha.type,
+        backgroundImage: captcha.backgroundImage,
+        templateImage: captcha.templateImage,
+        ...(typeof captcha.backgroundImageTag === 'string' ? { backgroundImageTag: captcha.backgroundImageTag } : {}),
+        ...(typeof captcha.templateImageTag === 'string' ? { templateImageTag: captcha.templateImageTag } : {}),
+        ...(typeof captcha.backgroundImageWidth === 'number' ? { backgroundImageWidth: captcha.backgroundImageWidth } : {}),
+        ...(typeof captcha.backgroundImageHeight === 'number' ? { backgroundImageHeight: captcha.backgroundImageHeight } : {}),
+        ...(typeof captcha.templateImageWidth === 'number' ? { templateImageWidth: captcha.templateImageWidth } : {}),
+        ...(typeof captcha.templateImageHeight === 'number' ? { templateImageHeight: captcha.templateImageHeight } : {}),
+      },
+    }
     return { kind: 'slider', slider }
   }
   return { kind: 'error', message: envelope.message || 'SIM push was rejected' }

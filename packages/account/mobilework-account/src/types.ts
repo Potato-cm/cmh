@@ -8,9 +8,22 @@ export type SimSignInPhase = 'initializing' | 'pushing' | 'slider-required' | 'w
 export type SimSignInErrorCode = 'config' | 'network' | 'protocol' | 'timeout' | 'rejected' | 'storage'
 
 /** Slider challenge returned by the push endpoint. */
+export interface SimCaptcha {
+  readonly type: string
+  readonly backgroundImage: string
+  readonly templateImage: string
+  readonly backgroundImageTag?: string | undefined
+  readonly templateImageTag?: string | undefined
+  readonly backgroundImageWidth?: number | undefined
+  readonly backgroundImageHeight?: number | undefined
+  readonly templateImageWidth?: number | undefined
+  readonly templateImageHeight?: number | undefined
+}
+
+/** Slider challenge identity and challenge payload returned by the push endpoint. */
 export interface SimSlider {
   readonly id: string
-  readonly captcha: string
+  readonly captcha: SimCaptcha
 }
 
 /** Renderer-completed slider answer; `dogJson` is the serialized slider trace. */
