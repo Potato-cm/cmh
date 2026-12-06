@@ -138,11 +138,14 @@ it('finishes login fail-closed while treating the encrypted profile as best-effo
   mockFetch((url, init) => {
     if (url.includes('webversion')) {
       expect(init?.method).toBe('POST')
-      return envelope(200, {})
+      return envelope(0, {})
     }
     if (init?.method === 'POST') throw new Error('encrypted profile unavailable')
     return envelope(200, { id: 1 })
   })
+  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), 'token', controller.signal)).resolves.toBeUndefined()
+
+  mockFetch((url) => url.includes('webversion') ? envelope(403) : envelope(200, { beta: true }))
   await expect(finishLogin(config({ packageLegitimacyEnforce: true }), 'token', controller.signal)).resolves.toBeUndefined()
 
   mockFetch(() => envelope(403, null, 'no profile'))

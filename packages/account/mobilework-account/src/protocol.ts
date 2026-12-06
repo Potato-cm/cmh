@@ -248,6 +248,8 @@ async function getAuthorized(url: string, token: string, config: ResolvedConfig,
 export async function finishLogin(config: ResolvedConfig, token: string, signal: AbortSignal): Promise<void> {
   const info = await getAuthorized(`${config.baseUrl}/gm/user/mw/info`, token, config, signal)
   if (info.code !== 200) throw new SimProtocolError('rejected', info.message || 'profile request was rejected')
+  const profile = info.data as { beta?: unknown } | null
+  const beta = profile?.beta === true
 
   try {
     await postEnvelope(`${config.baseUrl}/gm/user/mw/info`, {}, config, signal)
@@ -255,11 +257,11 @@ export async function finishLogin(config: ResolvedConfig, token: string, signal:
     // The encrypted profile is best-effort; the plaintext profile already established the identity.
   }
 
-  if (!config.packageLegitimacyEnforce) return
+  if (!config.packageLegitimacyEnforce || beta) return
   const available = await postEnvelope(`${config.baseUrl}/ota/management/api/v1/webversion/available`, {
     versionName: config.clientVersion,
   }, config, signal)
-  if (available.code !== 200) {
+  if (available.code !== 0 && available.code !== 200) {
     throw new SimProtocolError('rejected', available.message || 'installation is not permitted')
   }
 }
