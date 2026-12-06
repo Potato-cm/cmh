@@ -209,13 +209,13 @@ export class MobileworkAccount extends TypertRemoteService {
         return
       }
       if (pushed.kind === 'error') {
-        this.update(attempt, 'failed', { errorCode: 'rejected' })
+        this.update(attempt, 'failed', { errorCode: 'rejected', errorMessage: clientMessage(pushed.message) })
         return
       }
       this.update(attempt, 'waiting-confirmation')
       const polled = await pollResult(this.config, attempt.phone, pushed.state, session.signal)
       if (polled.kind === 'error') {
-        this.update(attempt, 'failed', { errorCode: 'rejected' })
+        this.update(attempt, 'failed', { errorCode: 'rejected', errorMessage: clientMessage(polled.message) })
         return
       }
       this.update(attempt, 'committing')
@@ -230,7 +230,12 @@ export class MobileworkAccount extends TypertRemoteService {
       this.update(attempt, 'succeeded')
     } catch (error) {
       const code: SimSignInErrorCode = error instanceof SimProtocolError ? error.code : 'network'
-      this.update(attempt, attempt.controller.signal.aborted ? 'cancelled' : 'failed', { errorCode: code })
+      const message = error instanceof Error ? error.message : 'SIM request failed'
+      console.warn('[mobilework-account] login failed', { stage: attempt.view.phase, code, message })
+      this.update(attempt, attempt.controller.signal.aborted ? 'cancelled' : 'failed', {
+        errorCode: code,
+        ...(attempt.controller.signal.aborted ? {} : { errorMessage: clientMessage(message) }),
+      })
     }
   }
 
@@ -251,6 +256,12 @@ export class MobileworkAccount extends TypertRemoteService {
       },
     }
   }
+}
+
+function clientMessage(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return ''
+  return trimmed.replace(/\d{11}/g, value => `${value.slice(0, 3)}***${value.slice(-4)}`).slice(0, 240)
 }
 
 function parseDog(raw: string): unknown {

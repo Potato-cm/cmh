@@ -114,6 +114,7 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
       </div>
       {tab === 'sim' ? <>
         <p className={css.description}>{t(simDescriptionKey)}</p>
+        {simError && simView?.attempt?.errorMessage && <p className={css.simError}>{simView.attempt.errorMessage}</p>}
         {simPhase !== 'slider-required' && <input className={css.input} data-sim-phone type="tel" inputMode="tel"
           autoComplete="tel" aria-label={t('simPhoneLabel')} placeholder={t('simPhonePlaceholder')}
           value={phone} onChange={event => { setPhone(event.target.value) }} />}

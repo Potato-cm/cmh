@@ -38,6 +38,8 @@ export interface SimAttemptView {
   readonly phase: SimSignInPhase
   readonly phone: string
   readonly errorCode?: SimSignInErrorCode | undefined
+  /** Sanitized backend failure reason, present when the server supplied one. */
+  readonly errorMessage?: string | undefined
   readonly slider?: SimSlider | undefined
 }
 

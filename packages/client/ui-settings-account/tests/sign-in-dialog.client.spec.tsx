@@ -245,3 +245,16 @@ it('submits the slider trace as soon as the handle is released', async () => {
   expect(start).toHaveBeenCalledTimes(2)
   expect(start.mock.calls[1]?.[1]).toMatchObject({ ant: 'slide-1' })
 })
+
+it('shows the sanitized backend reason when a SIM attempt fails', async () => {
+  const failed: MobileworkView = {
+    status: 'signed-out',
+    attempt: { id: 'sim-attempt', phase: 'failed', phone: '150***9523', errorCode: 'rejected', errorMessage: '版本不在可用列表' },
+  }
+  const start = vi.fn().mockResolvedValueOnce(failed)
+  const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => failed) } }
+  render(<SignInDialog {...props} />)
+  fireEvent.change(screen.getByLabelText(en.simPhoneLabel), { target: { value: '15005059523' } })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.simSignIn })) })
+  expect(screen.getByText('版本不在可用列表')).toBeTruthy()
+})
