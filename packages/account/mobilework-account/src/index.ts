@@ -1,0 +1,265 @@
+/** MobileWork account service owning the default SIM sign-in flow. */
+import { randomUUID } from 'node:crypto'
+import { Context, Service } from '@deepseek-ai/cordis'
+import type { AuthorizationSession } from '@deepseek-ai/dsh-authorization'
+import { credentialKey } from '@deepseek-ai/dsh-credentials'
+import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import Schema from '@deepseek-ai/schemastery'
+import { z } from 'zod'
+import { headlessInteraction } from './interaction.ts'
+import { finishLogin, maskPhone, pollResult, SimProtocolError, triggerPush, validateBaseUrl } from './protocol.ts'
+import type { MobileworkView, SimAttemptView, SimSignInChallenge, SimSignInErrorCode } from './types.ts'
+
+export type * from './types.ts'
+
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    mobileworkAccount: MobileworkAccount
+  }
+}
+
+const KEY = credentialKey('mobilework-account', 'default')
+
+const grant = z.object({
+  version: z.literal(1),
+  token: z.string().min(1),
+  issuer: z.string().min(1),
+  user: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
+})
+
+/** Validated deployment choices; no base URL has a built-in default. */
+export interface Config {
+  /** Full auth base including the rbacmgr mount path. */
+  baseUrl: string
+  /** OIDC client id sent with each SIM result poll. */
+  clientId: string
+  /** OIDC client type sent with each SIM result poll. */
+  clientType?: string
+  /** Client version forwarded as `X-MW-Version` and to the legitimacy check. */
+  clientVersion?: string
+  /** Delay between SIM result polls. */
+  pollIntervalMs?: number
+  /** Total time allowed for a phone confirmation. */
+  waitTimeoutMs?: number
+  /** Timeout for each individual backend request. */
+  requestTimeoutMs?: number
+  /** Whether a failed installation legitimacy check blocks sign-in. */
+  packageLegitimacyEnforce?: boolean
+}
+
+/** Runtime validation for deployment-varying SIM settings. */
+const Config = Schema.object({
+  baseUrl: Schema.string().default(''),
+  clientId: Schema.string().default(''),
+  clientType: Schema.string().default('MOBILEWORK'),
+  clientVersion: Schema.string().default(''),
+  pollIntervalMs: Schema.number().min(1_000).max(10_000).step(1).default(2_000),
+  waitTimeoutMs: Schema.number().min(1_000).max(120_000).step(1).default(57_000),
+  requestTimeoutMs: Schema.number().min(1_000).max(60_000).step(1).default(15_000),
+  packageLegitimacyEnforce: Schema.boolean().default(true),
+})
+
+/** Fully resolved configuration with required deployment values. */
+export interface ResolvedConfig extends Config {
+  readonly baseUrl: string
+  readonly clientId: string
+  readonly clientType: string
+  readonly clientVersion: string
+  readonly pollIntervalMs: number
+  readonly waitTimeoutMs: number
+  readonly requestTimeoutMs: number
+  readonly packageLegitimacyEnforce: boolean
+}
+
+interface Attempt {
+  readonly id: string
+  readonly phone: string
+  readonly controller: AbortController
+  view: SimAttemptView
+  ant?: string | undefined
+  dog?: unknown
+  running: Promise<void>
+  done: Promise<void>
+}
+
+/** Owns the SIM attempt, its grant, and client-safe sign-in state. */
+export class MobileworkAccount extends TypertRemoteService {
+  static inject = ['credentials', 'authorization']
+  static Config = Config
+  private readonly host: Context
+  private readonly config: ResolvedConfig
+  private attempt: Attempt | undefined
+  private lastView: SimAttemptView | null = null
+
+  /** @param ctx - Host with authorization and credentials services. @param config - deployment options. */
+  constructor(ctx: Context, config: Config = {} as Config) {
+    super(ctx, 'mobileworkAccount', { namespace: 'mobilework' })
+    this.host = ctx
+    const resolved = Config(config)
+    this.config = { ...resolved, baseUrl: validateBaseUrl(resolved.baseUrl, 'baseUrl') } as ResolvedConfig
+    ctx.authorization.registerFlow({
+      key: KEY,
+      label: 'MobileWork',
+      methods: [{ id: 'sim', label: 'SIM 快捷认证' }],
+      run: (session) => {
+        const attempt = this.attempt
+        if (attempt === undefined) return Promise.reject(new SimProtocolError('protocol', 'no active SIM attempt'))
+        attempt.running = this.perform(attempt, session)
+        return attempt.running
+      },
+    })
+  }
+
+  async [Service.init](): Promise<void> {
+    const record = await this.host.credentials.readRecord(KEY)
+    if (record === undefined) return
+    if (record.kind !== 'grant' || !grant.safeParse(record.payload).success) {
+      throw new SimProtocolError('storage', 'stored MobileWork grant is invalid')
+    }
+  }
+
+  /** Read stored-credential presence and the latest client-safe attempt.
+   * @returns current credential presence and the latest attempt view.
+   */
+  @Remote
+  async getState(): Promise<MobileworkView> {
+    const record = await this.host.credentials.readRecord(KEY)
+    if (record !== undefined && (record.kind !== 'grant' || !grant.safeParse(record.payload).success)) {
+      throw new SimProtocolError('storage', 'stored MobileWork grant is invalid')
+    }
+    return {
+      status: record === undefined ? 'signed-out' : 'credential-stored',
+      attempt: this.attempt?.view ?? this.lastView,
+    }
+  }
+
+  /** Start a SIM push, or retry the push with a completed slider challenge.
+   * @param phone - full MobileWork phone number, kept on the Host side.
+   * @param challenge - optional completed slider answer from the renderer.
+   * @returns client-safe state after the attempt settles.
+   */
+  @Remote
+  async startSimSignIn(phone: string, challenge?: SimSignInChallenge | undefined): Promise<MobileworkView> {
+    const trimmed = phone.trim()
+    if (!trimmed) return this.failedView('rejected')
+    if (!this.config.baseUrl || !this.config.clientId) return this.failedView('config')
+    await this.cancelSimSignIn()
+
+    const dog = challenge ? parseDog(challenge.dogJson) : undefined
+    const controller = new AbortController()
+    const id = randomUUID()
+    const attempt: Attempt = {
+      id,
+      phone: trimmed,
+      controller,
+      ant: challenge?.ant,
+      dog,
+      view: { id, phase: 'initializing', phone: maskPhone(trimmed) },
+      running: Promise.resolve(),
+      done: Promise.resolve(),
+    }
+    this.attempt = attempt
+    const begin = this.host.authorization.begin({
+      key: KEY,
+      method: 'sim',
+      signal: controller.signal,
+      interaction: headlessInteraction,
+    })
+    attempt.done = begin.then(() => {}, () => {})
+    await attempt.done
+    await attempt.running
+    return this.getState()
+  }
+
+  /** Cancel the active SIM attempt without writing a grant.
+   * @returns client-safe state after cancellation.
+   */
+  @Remote
+  async cancelSimSignIn(): Promise<MobileworkView> {
+    const attempt = this.attempt
+    if (attempt === undefined) {
+      this.lastView = null
+      return this.getState()
+    }
+    attempt.controller.abort()
+    this.host.authorization.cancel(KEY)
+    await attempt.done
+    await attempt.running
+    this.attempt = undefined
+    return this.getState()
+  }
+
+  /** Remove the stored MobileWork grant.
+   * @returns client-safe signed-out state.
+   */
+  @Remote
+  async signOut(): Promise<MobileworkView> {
+    await this.cancelSimSignIn()
+    const record = await this.host.credentials.readRecord(KEY)
+    if (record !== undefined) await this.host.credentials.deleteRecord(KEY)
+    return this.getState()
+  }
+
+  private async perform(attempt: Attempt, session: AuthorizationSession): Promise<void> {
+    try {
+      this.update(attempt, 'pushing')
+      const pushed = await triggerPush(this.config, attempt.phone, { ant: attempt.ant, dog: attempt.dog }, session.signal)
+      if (pushed.kind === 'slider') {
+        this.update(attempt, 'slider-required', { slider: pushed.slider })
+        return
+      }
+      if (pushed.kind === 'error') {
+        this.update(attempt, 'failed', { errorCode: 'rejected' })
+        return
+      }
+      this.update(attempt, 'waiting-confirmation')
+      const polled = await pollResult(this.config, attempt.phone, pushed.state, session.signal)
+      if (polled.kind === 'error') {
+        this.update(attempt, 'failed', { errorCode: 'rejected' })
+        return
+      }
+      this.update(attempt, 'committing')
+      await finishLogin(this.config, polled.data.token, session.signal)
+      await session.commit({
+        kind: 'grant',
+        payload: {
+          version: 1, token: polled.data.token, issuer: this.config.baseUrl,
+          ...(polled.data.user === undefined ? {} : { user: polled.data.user }),
+        },
+      })
+      this.update(attempt, 'succeeded')
+    } catch (error) {
+      const code: SimSignInErrorCode = error instanceof SimProtocolError ? error.code : 'network'
+      this.update(attempt, attempt.controller.signal.aborted ? 'cancelled' : 'failed', { errorCode: code })
+    }
+  }
+
+  private update(attempt: Attempt, phase: SimAttemptView['phase'], extra: Partial<SimAttemptView> = {}): void {
+    attempt.view = { ...attempt.view, phase, ...extra }
+    this.lastView = attempt.view
+  }
+
+  private async failedView(code: SimSignInErrorCode): Promise<MobileworkView> {
+    const record = await this.host.credentials.readRecord(KEY)
+    return {
+      status: record === undefined ? 'signed-out' : 'credential-stored',
+      attempt: {
+        id: randomUUID(),
+        phase: 'failed',
+        phone: '***',
+        errorCode: code,
+      },
+    }
+  }
+}
+
+function parseDog(raw: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return parsed
+  } catch (error) {
+    throw new SimProtocolError('protocol', 'slider trace is not valid JSON', { cause: error })
+  }
+}
+
+export default MobileworkAccount

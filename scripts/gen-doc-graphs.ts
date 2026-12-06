@@ -594,6 +594,15 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'The Host owns browser authorization and local credentials and releases per-request credentials to DeepSeek request authentication; the account model route registers its running-task report, and UI consumers receive state without tokens.',
   },
   {
+    key: 'mobileworkAccount',
+    pkg: 'mobilework-account',
+    title: 'MobileWork account',
+    mode: 'service',
+    implementations: [],
+    consumers: [],
+    note: 'The Host owns the default SIM flow, stores the MobileWork grant under its own key, and exposes client-safe state without tokens; model consumption is deferred to a later integration.',
+  },
+  {
     key: 'deepseekAuth',
     pkg: 'deepseek-auth',
     title: 'DeepSeek request authentication',

@@ -1,14 +1,16 @@
-/** Account authorization dialog; errors allow retry after cancelling any active attempt. */
+/** Account authorization dialog; SIM is the default tab when the Remote is available. */
 import { useEffect, useState } from 'react'
 import { Button, IconCloseOutlineRegular, IconLoadingOutlineRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { AccountSnapshot } from './AccountSection.tsx'
 import type { SignInAttemptId } from '@deepseek-ai/dsh-deepseek-account/types'
+import type { MobileworkView } from '@deepseek-ai/dsh-mobilework-account/types'
+import type { SimSignInOperations } from './sim-contract.ts'
 import type { AccountKey } from './locales.ts'
 import { authorizeUrlWithTheme } from './authorize-url.ts'
 import css from './SignInDialog.module.css'
 
 /** @param props - safe account state, localized copy, and user actions. @returns login dialog. */
-export function SignInDialog({ account, colorScheme, start, cancel, close, useApiKey, t }: {
+export function SignInDialog({ account, colorScheme, start, cancel, close, useApiKey, t, sim }: {
   account: AccountSnapshot
   /** Resolved scheme of the active application theme; the copied link carries it. */
   colorScheme: 'light' | 'dark'
@@ -17,10 +19,19 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
   close: () => void
   useApiKey: () => void
   t: (key: AccountKey) => string
+  /** Optional default SIM sign-in path; absent when the account Remote is unavailable. */
+  sim?: SimSignInOperations | undefined
 }) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [copyResult, setCopyResult] = useState<{ messageKey: 'copiedLink' | 'copyFailed' } | null>(null)
+  const [tab, setTab] = useState<'sim' | 'browser'>(sim === undefined ? 'browser' : 'sim')
+  const [phone, setPhone] = useState('')
+  const [ant, setAnt] = useState('')
+  const [dogJson, setDogJson] = useState('')
+  const [simView, setSimView] = useState<MobileworkView | null>(null)
+  const [simBusy, setSimBusy] = useState(false)
+  const [simFailed, setSimFailed] = useState(false)
   const attempt = account.view?.attempt
   useEffect(() => { setCopyResult(null) }, [attempt?.id, attempt?.authorizeUrl])
   useEffect(() => {
@@ -46,6 +57,12 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
   }
   const dismiss = () => {
     if (committing || busy) return
+    if (tab === 'sim') {
+      if (simBusy) return
+      if (sim !== undefined && simView?.attempt?.phase === 'waiting-confirmation') void cancelSim()
+      close()
+      return
+    }
     if (active && attempt) void run(async () => { await cancel(attempt.id); close() })
     else close()
   }
@@ -59,7 +76,31 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
       setCopyResult({ messageKey: 'copiedLink' })
     } catch { setCopyResult({ messageKey: 'copyFailed' }) }
   }
-  const title = error ? t('failureTitle') : active ? t('browserTitle') : expired ? t('timeoutTitle') : t('loginTitle')
+  const startSim = async () => {
+    if (sim === undefined || simBusy) return
+    setSimBusy(true)
+    setSimFailed(false)
+    try {
+      const challenge = ant || dogJson ? { ant, dogJson } : undefined
+      const state = await sim.start(phone, challenge)
+      setSimView(state)
+      if (state.status === 'credential-stored' || state.attempt?.phase === 'succeeded') close()
+    } catch { setSimFailed(true) } finally { setSimBusy(false) }
+  }
+  const cancelSim = async () => {
+    if (sim === undefined) return
+    setSimBusy(true)
+    try { setSimView(await sim.cancel()) }
+    catch { setSimFailed(true) } finally { setSimBusy(false) }
+  }
+  const simPhase = simView?.attempt?.phase
+  const simWaiting = simPhase === 'waiting-confirmation' || simPhase === 'committing'
+  const simError = simFailed || simPhase === 'failed'
+  const simDescriptionKey: AccountKey = simError ? 'simError'
+    : simPhase === 'slider-required' ? 'simSliderPrompt'
+      : simWaiting ? 'simWaiting' : 'simDescription'
+  const title = tab === 'sim' ? t(simError ? 'failureTitle' : 'simTitle')
+    : error ? t('failureTitle') : active ? t('browserTitle') : expired ? t('timeoutTitle') : t('loginTitle')
   return <Modal open headless title={title} onClose={dismiss} className={css.dialog as string}>
     <div className={css.content}>
       <div className={css.header}>
@@ -68,7 +109,18 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
           <IconCloseOutlineRegular size={14} />
         </button>
       </div>
-      {waiting ? <p className={css.description}>
+      {tab === 'sim' ? <>
+        <p className={css.description}>{t(simDescriptionKey)}</p>
+        {simPhase !== 'slider-required' && <input className={css.input} data-sim-phone type="tel" inputMode="tel"
+          autoComplete="tel" aria-label={t('simPhoneLabel')} placeholder={t('simPhonePlaceholder')}
+          value={phone} onChange={event => { setPhone(event.target.value) }} />}
+        {simPhase === 'slider-required' && <>
+          <input className={css.input} data-sim-ant aria-label={t('simAntLabel')} placeholder={t('simAntLabel')}
+            value={ant} onChange={event => { setAnt(event.target.value) }} />
+          <input className={css.input} data-sim-dog aria-label={t('simDogLabel')} placeholder={t('simDogLabel')}
+            value={dogJson} onChange={event => { setDogJson(event.target.value) }} />
+        </>}
+      </> : waiting ? <p className={css.description}>
         {t('browserPrompt')}<button type="button" className={css.link} disabled={!authorizeUrl}
           onClick={authorizeUrl ? () => { void copyLink(authorizeUrl) } : undefined}>
           {t(copyResult?.messageKey ?? 'copyLink')}
@@ -78,11 +130,19 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
       </p>}
     </div>
     <div className={css.actions}>
-      <Button variant="outline" className={css.secondaryButton} disabled={committing || busy}
-        onClick={active ? dismiss : useApiKey}>{t(active ? 'cancel' : 'addApiKey')}</Button>
-      <Button variant="primary" className={css.primaryButton} disabled={busy || committing || waiting || account.view === undefined}
-        aria-label={waiting ? t('waiting') : undefined} onClick={() => { void run(retry) }}>
-        {waiting ? <IconLoadingOutlineRegular className={css.spinner} /> : t(expired || error ? 'retry' : 'signIn')}
+      <Button variant="outline" className={css.secondaryButton} disabled={committing || busy || simBusy}
+        onClick={tab === 'sim' ? (simWaiting ? () => { void cancelSim() } : () => setTab('browser'))
+          : active ? dismiss : useApiKey}>
+        {t(tab === 'sim' ? (simWaiting ? 'cancel' : 'simUseBrowser') : active ? 'cancel' : 'addApiKey')}
+      </Button>
+      <Button variant="primary" className={css.primaryButton} disabled={tab === 'sim'
+        ? simBusy || (simPhase !== 'slider-required' && phone.trim() === '')
+        : busy || committing || waiting || account.view === undefined}
+      aria-label={tab === 'sim' ? undefined : waiting ? t('waiting') : undefined}
+      onClick={() => { if (tab === 'sim') void startSim(); else void run(retry) }}>
+        {tab === 'sim'
+          ? simBusy || simWaiting ? <IconLoadingOutlineRegular className={css.spinner} /> : t('simSignIn')
+          : waiting ? <IconLoadingOutlineRegular className={css.spinner} /> : t(expired || error ? 'retry' : 'signIn')}
       </Button>
     </div>
   </Modal>

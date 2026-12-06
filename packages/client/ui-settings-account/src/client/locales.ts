@@ -33,6 +33,12 @@ export const en = {
   quotaTitle: 'No balance available',
   quotaDescription: 'DeepSeek Harness cannot start a new task with this account when no balance is available. Would you like to top up? You can also top up later in Settings → Account.',
   quotaTopUp: 'Top up',
+  simTitle: 'Sign in with SIM', simDescription: 'Enter your MobileWork phone number to send a confirmation to your device.',
+  simPhoneLabel: 'Phone number', simPhonePlaceholder: 'MobileWork phone number', simSignIn: 'Send confirmation',
+  simUseBrowser: 'Use DeepSeek account', simSliderPrompt: 'Complete the verification slider to continue.',
+  simAntLabel: 'Verification token', simDogLabel: 'Verification trace (JSON)',
+  simWaiting: 'Confirm the push on your phone to finish signing in.',
+  simError: 'SIM sign-in failed. Check your number and try again.',
 } as const
 /** Account locale keys. */
 export type AccountKey = keyof typeof en
@@ -68,6 +74,11 @@ export const zh: Record<AccountKey, string> = {
   quotaTitle: '当前无可用余额',
   quotaDescription: '没有可用额度时，DeepSeek Harness 无法开始新的任务，是否前往充值？或者可以稍后前往 设置 → 账号与余额 进行充值。',
   quotaTopUp: '去充值',
+  simTitle: 'SIM 快捷登录', simDescription: '输入 MobileWork 手机号，向你的手机发送确认推送。',
+  simPhoneLabel: '手机号', simPhonePlaceholder: 'MobileWork 手机号', simSignIn: '发送确认',
+  simUseBrowser: '使用 DeepSeek 账号', simSliderPrompt: '请先完成滑块验证再继续。',
+  simAntLabel: '验证令牌', simDogLabel: '验证轨迹（JSON）',
+  simWaiting: '请在手机上确认推送以完成登录。', simError: 'SIM 登录失败，请检查手机号后重试。',
 }
 
 /** Japanese copy, checked against the English keys. */
@@ -127,6 +138,12 @@ export const ja = {
   'quotaTitle': '残高がありません',
   'quotaDescription': '残高がない場合、DeepSeek Harness はこのアカウントで新しいタスクを開始できません。チャージしますか？後から設定 → アカウントでチャージすることもできます。',
   'quotaTopUp': 'チャージ',
+  'simTitle': 'SIM でログイン', 'simDescription': 'MobileWork の電話番号を入力し、端末に確認を送信します。',
+  'simPhoneLabel': '電話番号', 'simPhonePlaceholder': 'MobileWork の電話番号', 'simSignIn': '確認を送信',
+  'simUseBrowser': 'DeepSeek アカウントを使用', 'simSliderPrompt': '続行するにはスライダー認証を完了してください。',
+  'simAntLabel': '認証トークン', 'simDogLabel': '認証トレース（JSON）',
+  'simWaiting': 'ログインを完了するには、スマートフォンで確認してください。',
+  'simError': 'SIM ログインに失敗しました。番号を確認して再試行してください。',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -161,6 +178,12 @@ export const es = {
   quotaTitle: 'No hay saldo disponible',
   quotaDescription: 'DeepSeek Harness no puede iniciar una nueva tarea con esta cuenta cuando no hay saldo disponible. ¿Quieres recargar? También puedes recargar más tarde en Configuración → Cuenta.',
   quotaTopUp: 'Recargar',
+  simTitle: 'Iniciar sesión con SIM', simDescription: 'Introduce tu número de teléfono de MobileWork para enviar una confirmación a tu dispositivo.',
+  simPhoneLabel: 'Número de teléfono', simPhonePlaceholder: 'Número de teléfono de MobileWork', simSignIn: 'Enviar confirmación',
+  simUseBrowser: 'Usar cuenta de DeepSeek', simSliderPrompt: 'Completa el deslizador de verificación para continuar.',
+  simAntLabel: 'Token de verificación', simDogLabel: 'Trazas de verificación (JSON)',
+  simWaiting: 'Confirma la notificación en tu teléfono para terminar de iniciar sesión.',
+  simError: 'Error al iniciar sesión con SIM. Comprueba el número e inténtalo de nuevo.',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -195,6 +218,12 @@ export const fr = {
   quotaTitle: 'Aucun solde disponible',
   quotaDescription: "DeepSeek Harness ne peut pas démarrer une nouvelle tâche avec ce compte lorsqu'aucun solde n'est disponible. Souhaitez-vous recharger ? Vous pouvez également recharger plus tard dans Paramètres → Compte.",
   quotaTopUp: 'Recharger',
+  simTitle: 'Se connecter avec SIM', simDescription: 'Saisissez votre numéro MobileWork pour envoyer une confirmation à votre appareil.',
+  simPhoneLabel: 'Numéro de téléphone', simPhonePlaceholder: 'Numéro de téléphone MobileWork', simSignIn: 'Envoyer la confirmation',
+  simUseBrowser: 'Utiliser un compte DeepSeek', simSliderPrompt: 'Terminez le curseur de vérification pour continuer.',
+  simAntLabel: 'Jeton de vérification', simDogLabel: 'Traçage de vérification (JSON)',
+  simWaiting: 'Confirmez la notification sur votre téléphone pour terminer la connexion.',
+  simError: 'Échec de la connexion SIM. Vérifiez le numéro et réessayez.',
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -229,6 +258,12 @@ export const de = {
   quotaTitle: 'Kein Guthaben verfügbar',
   quotaDescription: 'DeepSeek Harness kann mit diesem Konto keine neue Aufgabe starten, wenn kein Guthaben verfügbar ist. Möchten Sie aufladen? Sie können das Guthaben auch später unter Einstellungen → Konto aufladen.',
   quotaTopUp: 'Auffüllen',
+  simTitle: 'Mit SIM anmelden', simDescription: 'Geben Sie Ihre MobileWork-Telefonnummer ein, um eine Bestätigung an Ihr Gerät zu senden.',
+  simPhoneLabel: 'Telefonnummer', simPhonePlaceholder: 'MobileWork-Telefonnummer', simSignIn: 'Bestätigung senden',
+  simUseBrowser: 'DeepSeek-Konto verwenden', simSliderPrompt: 'Schließen Sie den Bestätigungs-Schieberegler ab.',
+  simAntLabel: 'Bestätigungstoken', simDogLabel: 'Bestätigungsablauf (JSON)',
+  simWaiting: 'Bestätigen Sie die Push-Nachricht auf Ihrem Telefon, um die Anmeldung abzuschließen.',
+  simError: 'SIM-Anmeldung fehlgeschlagen. Prüfen Sie die Nummer und versuchen Sie es erneut.',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -263,6 +298,12 @@ export const ru = {
   quotaTitle: 'Нет доступного баланса',
   quotaDescription: 'DeepSeek Harness не может запустить новую задачу с этой учетной записью, если на ней нет баланса. Хотите пополнить счет? Вы также можете пополнить счет позже в «Настройки» → «Аккаунт».',
   quotaTopUp: 'Пополнить',
+  simTitle: 'Войти по SIM', simDescription: 'Введите номер телефона MobileWork, чтобы отправить подтверждение на устройство.',
+  simPhoneLabel: 'Номер телефона', simPhonePlaceholder: 'Номер телефона MobileWork', simSignIn: 'Отправить подтверждение',
+  simUseBrowser: 'Использовать учётную запись DeepSeek', simSliderPrompt: 'Пройдите проверку ползунком, чтобы продолжить.',
+  simAntLabel: 'Токен проверки', simDogLabel: 'Трассировка проверки (JSON)',
+  simWaiting: 'Подтвердите push-уведомление на телефоне, чтобы завершить вход.',
+  simError: 'Не удалось войти по SIM. Проверьте номер и попробуйте снова.',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -297,4 +338,10 @@ export const pt = {
   quotaTitle: 'Nenhum saldo disponível',
   quotaDescription: 'DeepSeek Harness não pode iniciar uma nova tarefa com esta conta quando não houver saldo disponível. Você gostaria de recarregar? Você também pode recarregar mais tarde em Configurações → Conta.',
   quotaTopUp: 'Recarregar',
+  simTitle: 'Iniciar sessão com SIM', simDescription: 'Introduza o número de telefone MobileWork para enviar uma confirmação ao seu dispositivo.',
+  simPhoneLabel: 'Número de telefone', simPhonePlaceholder: 'Número de telefone MobileWork', simSignIn: 'Enviar confirmação',
+  simUseBrowser: 'Usar conta DeepSeek', simSliderPrompt: 'Conclua o controlo de verificação para continuar.',
+  simAntLabel: 'Token de verificação', simDogLabel: 'Registo de verificação (JSON)',
+  simWaiting: 'Confirme a notificação no seu telemóvel para concluir a sessão.',
+  simError: 'Falha ao iniciar sessão com SIM. Verifique o número e tente novamente.',
 } satisfies Record<keyof typeof en, string>

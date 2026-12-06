@@ -12,6 +12,7 @@ import type {} from '@deepseek-ai/dsh-api-remote-access/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type { AccountUpdate, AccountDetails } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { OnboardingChange } from './onboarding-contract.ts'
+import type { SimSignInOperations } from './sim-contract.ts'
 import type { PlatformBridge } from './PlatformOverlay.tsx'
 import { ContactConfig, CONTACT_CONFIG_GLOBAL } from '../contact-config.ts'
 import { contactUrl } from './contact-url.ts'
@@ -54,7 +55,7 @@ declare module '@deepseek-ai/cordis' {
 
 /** Services required by account settings; `uiResponsive` owns the desktop introduction's `useMediaQuery` prop. */
 export const inject = [
-  'slots', 'locale', 'remote', 'remote.account', 'remote.session', 'theme', 'configForms', 'remoteAccess', 'uiResponsive',
+  'slots', 'locale', 'remote', 'remote.account', 'remote.mobilework', 'remote.session', 'theme', 'configForms', 'remoteAccess', 'uiResponsive',
 ]
 /** Register account UI in Desktop and plain Web clients. @param ctx - client plugin context. */
 export function apply(ctx: Context): void {
@@ -226,6 +227,19 @@ export function apply(ctx: Context): void {
       })()
     },
     showLogin(visible) { publish({ ...snapshot, loginVisible: visible }) },
+    showSimLogin() { publish({ ...snapshot, loginVisible: true, loginFailed: false }) },
+    sim: {
+      async start(phone, challenge) {
+        const result = await ctx.remote.mobilework.startSimSignIn(phone, challenge)
+        if (!result.ok) throw result.error
+        return result.value
+      },
+      async cancel() {
+        const result = await ctx.remote.mobilework.cancelSimSignIn()
+        if (!result.ok) throw result.error
+        return result.value
+      },
+    } satisfies SimSignInOperations,
     setOnboarding(active) { publish({ ...snapshot, onboarding: active }) },
     hooks: {
       account: {
@@ -324,9 +338,10 @@ export function apply(ctx: Context): void {
     name: 'settings.launcher', locale: 'settings.account', inject: () => operations,
   }, AccountMenu)))
   ctx.remoteAccess.whenAccess('account/watch', () => {
-    const withdraw = ctx.reflect.provide('accountSignIn', { open: () => { void operations.start().catch((_shownInDialog: unknown) => {
-      // start() already published loginFailed, which the sign-in dialog renders for this attempt.
-    }) } })
+    const withdraw = ctx.reflect.provide('accountSignIn', { open: () => {
+      if (operations.showSimLogin !== undefined) operations.showSimLogin()
+      else operations.showLogin(true)
+    } })
     return () => { void withdraw() }
   })
   ctx.remoteAccess.whenAccess('account/watch', () => ctx.slots.inject('settings.notice', () => ctx.slots.register({

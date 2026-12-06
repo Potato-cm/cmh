@@ -214,6 +214,38 @@ async authorize(request: DeepSeekAuthRequest, signal?: AbortSignal): Promise<Dee
 
 Source: [`packages/account/deepseek-auth/src/index.ts`](../../packages/account/deepseek-auth/src/index.ts)
 
+<a id="ctxmobileworkaccount--mobileworkaccount"></a>
+
+### `ctx.mobileworkAccount` — `MobileworkAccount`
+
+Owns the SIM attempt, its grant, and client-safe sign-in state.
+
+```ts cordis-catalog
+/** Read stored-credential presence and the latest client-safe attempt.
+ * @returns current credential presence and the latest attempt view.
+ */
+@Remote async getState(): Promise<MobileworkView>
+
+/** Start a SIM push, or retry the push with a completed slider challenge.
+ * @param phone - full MobileWork phone number, kept on the Host side.
+ * @param challenge - optional completed slider answer from the renderer.
+ * @returns client-safe state after the attempt settles.
+ */
+@Remote async startSimSignIn(phone: string, challenge?: SimSignInChallenge | undefined): Promise<MobileworkView>
+
+/** Cancel the active SIM attempt without writing a grant.
+ * @returns client-safe state after cancellation.
+ */
+@Remote async cancelSimSignIn(): Promise<MobileworkView>
+
+/** Remove the stored MobileWork grant.
+ * @returns client-safe signed-out state.
+ */
+@Remote async signOut(): Promise<MobileworkView>
+```
+
+Source: [`packages/account/mobilework-account/src/index.ts`](../../packages/account/mobilework-account/src/index.ts)
+
 <a id="deepseek-account-events"></a>
 
 ### `deepseek-account/*` events

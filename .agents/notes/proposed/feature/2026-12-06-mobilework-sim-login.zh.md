@@ -1,0 +1,159 @@
+# Agent Note: MobileWork SIM 账号登录
+
+Status: proposed
+
+[English](2026-12-06-mobilework-sim-login.md) | 中文
+
+## Problem
+
+dsh 目前通过 DeepSeek PKCE 浏览器流程登录，并把凭据写入 `deepseek-account-platform/default` grant。它没有 SIM 或手机号路径，而 SIM 需要成为默认登录方式。MobileWork/九天是另一套身份和网关，其 token 不能写进 DeepSeek grant。`/home/Admin/Documents/code/mobilework` 下的解包安装是只读参考：研究 `sim-login.mjs`、`sms-login.mjs`、`oidc.mjs`、`model-proxy.mjs` 和 `endpoints.mjs` 只是为了确定 dsh 必须满足的后端契约。真正的改造在 dsh 侧：新增账号服务、扩展 authorization 与 credentials seam、调整默认组合，以及让设置对话框默认打开 SIM。通过该 token 使用 moma LLM 明确不在本方案内，留待后续方案。
+
+## Proposal
+
+在同一个版本中让 SIM 成为默认登录方式，交付 Host 流程、base bundle 挂载和设置页 UI。grant 提交即本变更的终点。用该 token 调 moma LLM 只作为登录成功验证，模型对接另行设计。
+
+### Integration contract
+
+dsh 必须满足以下后端契约，取自 MobileWork 2026.2.4-34。所有 URL 由配置的 `baseUrl` 派生，每个请求超时 15s。
+
+| 步骤 | 契约 | dsh 侧职责 |
+|---|---|---|
+| 推送 | `POST {base}/www/auth/login/sim`，body `{ cat: phone, ant?, dog? }`，带 `X-MW-Version` | `302` 返回一次性 `state` 并进入轮询；`4006` 返回 `{ id, captcha }` 用于滑块；其他 code 终止并透传后端 message |
+| 轮询 | `POST {base}/www/auth/login/sim/result`，body `{ phoneNumber, captcha: 'LOGIN', clientId, clientType, state }` | 每 2s 一次，直到 57s；`302` 继续等待，`200` 返回 `{ token, tokenHead, user }`，其他 code 终止，瞬时错误继续等待 |
+| token | `token` 自带 `Bearer ` 前缀；`tokenHead` 只有 `Bearer ` | 存储前剥离前缀，不用 `tokenHead` 拼接 |
+| 收尾 | `GET {base}/gm/user/mw/info`、`POST {base}/gm/user/mw/info`、`POST {base}/ota/management/api/v1/webversion/available` | 明文档案与合法性校验失败即阻断登录；加密档案 best-effort；`/gm/client/ping` 只作心跳 |
+| token 验证 | `{gatewayOrigin}/llm/v1/chat/completions` | 本方案不实现。提交的 token 可在后续 moma LLM 方案中作为登录成功验证 |
+
+dsh 不复制 MobileWork 源码，而是在自己的 seam 中实现这份契约。
+
+### baseUrl configuration
+
+MobileWork 不硬编码 base URL：`oidc.mjs:250-288` 的 `getOidcBaseUrl()` 先读 `process.env.OIDC_BASE_URL`，再回落 env 文件；未配置返回 `null`，绝不使用内置地址。本机实际配置是 `/opt/MobileWork/resources/.env.demo.local`，文件头（1-7 行）说明它是复制进安装包的 prod 基线。第 12 行把 `OIDC_BASE_URL` 设为 `http://172.16.251.159:9070/mw2yunxi/rbacmgr/api`，这是包含 rbacmgr 挂载路径的登录 base。第 35 行把 `CMCC_BASE` 设为 `http://172.16.251.159:9070`，这是网关 origin；`endpoints.mjs:161-172` 的 `gatewayOrigin()` 优先 `CMCC_BASE`，回落到 `OIDC_BASE_URL` 的 origin，`endpoints.mjs:174-178` 的 `llmGatewayBaseUrl()` 再追加 `/llm/v1`。
+
+`app/electron/` 下的开发候选文件按 `demo-env.mjs:94-105` 选择：`MOBILEWORK_ENV=prod` 时依次为 `.env.prod.local` → `.env.prod` → `.env.demo.local`；否则为 `.env.uat.local` → `.env.uat`；打包构建最后读取 `process.resourcesPath/.env.demo.local`。`process.env` 覆盖文件值；`oidc.mjs:253` 用 `||`，`endpoints.mjs:83-87` 用 `??`。没有命令行参数或远端配置服务提供这些 URL。
+
+dsh 必须把两个字段分开并由配置提供，不能复制成常量：`baseUrl` 是完整的 `OIDC_BASE_URL`，包含 `/mw2yunxi/rbacmgr/api`；`gatewayBaseUrl` 留给后续 moma LLM 方案，本变更不消费它。配置缺失时明确失败，不回退到默认地址。`~/.mobilework/config/providers.jsonc` 指向本地代理 `http://127.0.0.1:33239/p/...`，不是上游配置源。
+
+### Interface interaction
+
+默认路径从 SIM 页签开始。图在 grant 提交处结束，token 消费延后。
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant C as dsh Client
+    participant H as mobilework-account
+    participant A as ctx.authorization
+    participant K as ctx.credentials
+    participant B as MobileWork auth backend
+    participant P as Phone
+
+    U->>C: Open sign-in (SIM is default)
+    C->>H: startSimSignIn(phone)
+    H->>A: begin(key=mobilework-account/default, method=sim)
+    A->>H: run(session)
+    H->>B: POST /www/auth/login/sim {cat: phone}
+    alt slider required
+        B-->>H: 4006 {id, captcha}
+        H-->>C: slider challenge
+        U->>C: Solve slider
+        C->>H: startSimSignIn(phone, ant, dog)
+        H->>B: POST /www/auth/login/sim {cat, ant, dog}
+        B-->>H: 302 state
+    else push accepted
+        B-->>H: 302 state
+    end
+    loop every 2s until 57s deadline
+        H->>B: POST /www/auth/login/sim/result {phoneNumber, clientId, clientType, state}
+        alt waiting for phone
+            B-->>H: 302
+        else transient error
+            B-->>H: timeout / network error
+        else phone confirmed
+            P-->>B: Confirm SIM push
+            B-->>H: 200 {token, tokenHead, user}
+        end
+    end
+    opt user cancels or leaves SIM tab
+        U->>C: Cancel / switch tab
+        C->>H: cancelSimSignIn()
+        H->>A: cancel(key)
+        Note over H,B: abort poll, no credential written
+    end
+    H->>B: GET/POST /gm/user/mw/info
+    H->>B: POST /ota/management/api/v1/webversion/available
+    alt finish fails
+        B-->>H: error
+        H-->>C: failed, no credential written
+    else finish succeeds
+        H->>K: session.commit grant v1
+        A-->>H: settled authorized
+        H-->>C: getState succeeded
+        Note over C,K: grant committed, token consumption deferred
+    end
+```
+
+### dsh package changes
+
+| 区域 | 文件 | 改造 |
+|---|---|---|
+| 新增服务 | `packages/account/mobilework-account/package.json`、`tsconfig.json`、`src/config.ts`、`src/types.ts`、`src/protocol.ts`、`src/index.ts` | 拥有 SIM 协议、grant payload 与 Remote 状态 |
+| 默认组合 | `packages/bundle/base/cordis.patch.yml`、`packages/bundle/base/package.json` | 挂载服务，使所有已发布 profile 获得 SIM |
+| 设置页 UI | `packages/client/ui-settings-account/src/client/index.ts`、`SignInDialog.tsx`、`SignInDialog.module.css`、`locales.ts`、`locales/onboarding.ts`、`AccountSection.tsx`、`AccountMenu.tsx`、`AccountOnboarding.tsx` | 增加默认 SIM 页签、手机号输入、滑块挑战、等待与取消状态 |
+| 路径与文档 | `tsconfig.base.json`、`docs/capability-seams.md`、subsystem 页、包 README、upgrade guide | 重新生成路径，记录新 seam 与默认组合变更 |
+
+新服务遵循 Service 类默认导出约定。添加后运行 `pnpm run gen-tsconfig-paths`。`llm-mobilework-account`、`deepseek-auth` 改造、封闭联合消费方更新与模型目录工作均不在本方案内，属于后续 moma LLM 方案。
+
+### Authorization flow in dsh
+
+`mobilework-account` 通过 `ctx.authorization.registerFlow` 注册流程，key 为 `credentialKey('mobilework-account', 'default')`，只有一个 `sim` method。因此 `ctx.authorization.begin()` 不传 method 时默认选中 SIM，UI 主登录动作仍显式传 `method: 'sim'`。浏览器页签启动的是已有 DeepSeek 账号流程及其独立 key，不是 MobileWork flow 的 method。流程的 `run(session)` 发起推送，通过服务状态发布阶段变化供 UI 渲染滑块挑战，用 `AbortSignal.any([session.signal, deadline.signal])` 等待，并仅在用户档案与合法性校验通过后用 v1 grant 调用 `session.commit()`。流程不保留模块级单例保存当前轮询；服务对每个凭据 key 最多拥有一个在途尝试，取消通过 `session.signal` 与 `ctx.authorization.cancel(key)` 可观察。
+
+grant payload 为 `{ version: 1, token, issuer, user? }`，使用独立 zod schema。它不能写入 `deepseek-account-platform/default`，后者的 schema 与 issuer 规则会拒绝或删除该记录。日志只记录脱敏手机号和 state 长度；token、完整手机号与滑块答案不进入日志或 Remote 视图。
+
+### Deferred model integration
+
+本变更不修改 `DeepSeekAuthKind`、`deepseek-auth`、web 搜索或语音消费方，也不新增 LLM provider。服务可以为后续方案暴露 `resolveRequestCredential(endpoint)`，但本变更不把它接入任何请求认证 seam。登录成功以已提交的 grant 为准，并可在后续 moma LLM 方案中通过 token 验证。
+
+### Default login UI in dsh
+
+Host 服务暴露自己的 namespace 下的 Remote 方法 `startSimSignIn`、`cancelSimSignIn`、`getState` 和 `signOut`；客户端每次调用时从 `getState()` 读取最新尝试状态。`startSimSignIn` 提交手机号，首次返回滑块挑战，重试时接受 `ant`/`dogJson`，并轮询到终态。`SignInDialog.tsx` 默认显示 SIM 页签，包含手机号输入、滑块处理与等待/取消状态；DeepSeek 浏览器页签仍可供仅支持 DeepSeek 的路由使用。跨插件的 `accountSignIn.open()` 也默认打开 SIM。视图使用服务的 `MobileworkView` 投影，新增文案进入 `src/client/locales.ts` 的全部八种字典并配对 README 元数据。
+
+### Composition and configuration in dsh
+
+服务插件挂载到 `packages/bundle/base/cordis.patch.yml`，其裸插件名加入 `packages/bundle/base/package.json` 的 dependencies，因此 `acp`、`web`、`headless`、`sdk` profile 都默认获得 SIM。不需要可选 bundle 或 product-policy 例外。改变默认组合是外部可感知变更，需要在同一变更中提供 upgrade guide。部署可变项都是来自 `cordis.yml` 的校验后插件配置字段：`baseUrl`、`clientId`、`clientType`、`clientVersion`、`pollIntervalMs`、`waitTimeoutMs`、`requestTimeoutMs` 和 `packageLegitimacyEnforce`。`sim` 是固定的产品默认值，不是可调项。
+
+### Session and verification in dsh
+
+登录方式本身不增加模型可见输入，因此 `SESSION_FORMAT_VERSION` 保持不变。测试覆盖推送码、轮询终态与瞬态、超时与取消、token 归一、fail-closed 收尾、grant 拒绝以及默认 method/页签。每个新产品可见插件都要有 REAL-composition 测试；已发布 profile 测试断言 SIM 默认挂载，UI 补充英文与中文组件快照。用 moma LLM 验证 token 属于后续方案，本变更不测试。
+
+## Alternatives considered
+
+**复用 DeepSeek 账号流程与 grant key。** 这样可以少建一个服务，但 MobileWork token 的 issuer、网关请求头和用户档案契约都不同。写入 `deepseek-account-platform/default` 会触发 schema 与 issuer 校验失败，把浏览器 method 重载又会隐藏两套身份系统。
+
+**把 MobileWork Electron IPC 代码复制进 dsh。** `sim-login.mjs` 依赖它自己的 logger、OTel fetch 封装、SM4 会话存储和 renderer preload。dsh 的 seam 边界不同，也没有渲染层滑块源码，逐字复制无法在此组装或测试。
+
+**读取本机 SIM 卡或 telephony API。** 上游协议是向手机推送并等待确认，并不读取 UICC。原生 SIM 访问会是另一个功能，且无法与后端互通。
+
+**把插件留在可选 bundle。** 这会让 SIM 成为选择性附加项。需求是默认登录路径，因此服务应进入 base bundle；可选 bundle 会让浏览器登录继续作为默认。
+
+**保持 DeepSeek 浏览器登录为默认，只把 SIM 作为第二个页签。** 这样保留现有行为，但与默认方式的要求矛盾。浏览器 method 仍保留，但 SIM 拥有主登录动作和初始选中的页签。
+
+**在本变更里把 grant 接入 `deepseek-auth` 并新增 LLM provider。** 这样 token 立即可用，但模型对接已明确延后到单独的 moma LLM 方案。现在做会迫使 kind 联合和封闭联合消费方在模型路由尚未设计时先行改动。
+
+## Acceptance criteria
+
+- SIM 尝试能处理推送 `302`、推送 `4006`、轮询 `302` 后 `200`、明确拒绝码、超时、取消和瞬时网络错误；取消时不创建会话。
+- 归一后的 token 只在 `mobilework-account/default` 下以合法 v1 grant 提交，DeepSeek grant 不受影响。
+- `ctx.authorization.begin()` 不传 method 时选中 `sim`，UI 默认打开 SIM 页签，主登录动作启动 SIM 尝试。
+- 服务插件通过 base bundle 出现在每个已发布 profile 中，`verify-product-use` 无需策略例外即通过，且有 upgrade guide 记录默认组合变更。
+- 不修改 `DeepSeekAuthKind`、`deepseek-auth`、web 或语音消费方，也不新增 LLM provider 包；DeepSeek 浏览器登录作为回退仍可用。
+- 日志与 Remote 视图不包含完整手机号、滑块答案或 token；用户档案或合法性校验失败时阻断登录。
+- 设置页保持八种语言同步，并通过 `verify-client-ui-i18n` 与翻译配对检查。
+
+## Risks
+
+把 MobileWork 服务纳入 base bundle 会改变每个已发布 profile，并使 SIM 成为新用户看到的第一个登录方式。既有 DeepSeek 用户需要可见的浏览器回退和 upgrade guide；把默认当成唯一方式会让依赖 DeepSeek 专属路由的用户无法继续工作。
+
+天爱滑块的渲染层源码不在 MobileWork 解包快照中，`4006` 分支需要 dsh 侧组件或复用已有验证码 provider；否则默认流程无法在生产环境完成。安装包合法性校验绑定 MobileWork 客户端版本，而 dsh 不是 MobileWork 安装包；若保持 fail-closed，除非后端接受 `clientVersion`，或通过显式配置决策关闭该校验，否则所有 dsh 客户端都可能被拒绝。
+
+提交的 token 在 moma LLM 方案落地前没有运行时消费方，因此本变更建立身份，但无法验证端到端产品价值。验证只能依赖 grant 与延后的 token 检查；后续方案必须先定义 kind、请求头和模型路由，才能在生产中使用该 token。

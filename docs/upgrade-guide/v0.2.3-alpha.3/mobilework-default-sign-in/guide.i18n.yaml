@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.3/mobilework-default-sign-in/guide.md
+/:
+  en: 3f87bb0f903dd672
+  zh: a29eb92442091461
+/default-sign-in-becomes-mobilework-sim:
+  en: 293832709c8f3cb5
+  zh: 307a0f75ad7eae08
+/default-sign-in-becomes-mobilework-sim/change:
+  en: e59bb1ced2193205
+  zh: 91e248cfa5202d44
+/default-sign-in-becomes-mobilework-sim/migration:
+  en: b9f31e111c3be21e
+  zh: ea028952c609c533

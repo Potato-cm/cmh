@@ -5,6 +5,7 @@ import { Button, IconRightUpOutlineRegular } from '@deepseek-ai/dsh-client-ui-pr
 import type { AccountDetails, AccountView, SignInAttemptId } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { PropsRuntime, PropsLocale, InjectFace, HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PlatformPage, PlatformPages } from './platform-pages.ts'
+import type { SimSignInOperations } from './sim-contract.ts'
 import { formatBalance } from './formatBalance.ts'
 import { AccountAvatar } from './AccountAvatar.tsx'
 import type { AccountAvatarSnapshot } from './account-avatar.ts'
@@ -49,6 +50,10 @@ export interface AccountSectionInjected {
   subscribeModelSignInRequired?: (listener: () => void) => () => void
   /** Desktop-only: show one page in the account feature's shared native host; absent in ordinary browsers. */
   openPlatformPage?: PlatformPages['open']
+  /** Open the sign-in dialog on the default SIM tab without starting the DeepSeek browser flow. */
+  showSimLogin?: () => void
+  /** Default MobileWork SIM sign-in actions; absent when the Remote is unavailable. */
+  sim?: SimSignInOperations
 
   /** Account stream owned by the Host, observed through a framework hook. */
   hooks: {

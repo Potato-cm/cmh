@@ -1,0 +1,53 @@
+/** Client-safe MobileWork sign-in state. Credentials and raw phone numbers never cross the Remote. */
+import type {} from '@deepseek-ai/cordis'
+
+/** Stable phases rendered by the settings dialog. */
+export type SimSignInPhase = 'initializing' | 'pushing' | 'slider-required' | 'waiting-confirmation' | 'committing' | 'succeeded' | 'cancelled' | 'failed'
+
+/** Safe failure classifications rendered through the caller's locale dictionary. */
+export type SimSignInErrorCode = 'config' | 'network' | 'protocol' | 'timeout' | 'rejected' | 'storage'
+
+/** Slider challenge returned by the push endpoint. */
+export interface SimSlider {
+  readonly id: string
+  readonly captcha: string
+}
+
+/** Renderer-completed slider answer; `dogJson` is the serialized slider trace. */
+export interface SimSignInChallenge {
+  readonly ant: string
+  readonly dogJson: string
+}
+
+/** Latest SIM attempt; the phone number is masked and no token is present. */
+export interface SimAttemptView {
+  readonly id: string
+  readonly phase: SimSignInPhase
+  readonly phone: string
+  readonly errorCode?: SimSignInErrorCode | undefined
+  readonly slider?: SimSlider | undefined
+}
+
+/** Stored-credential presence and the latest client-safe attempt. */
+export interface MobileworkView {
+  readonly status: 'signed-out' | 'credential-stored'
+  readonly attempt: SimAttemptView | null
+}
+
+/** Token envelope from the SIM result endpoint. */
+export interface SimTokenData {
+  readonly token: string
+  readonly tokenHead?: string | undefined
+  readonly user?: Record<string, string | number | boolean | null> | undefined
+}
+
+/** Parsed push response. */
+export type PushOutcome =
+  | { readonly kind: 'state'; readonly state: string }
+  | { readonly kind: 'slider'; readonly slider: SimSlider }
+  | { readonly kind: 'error'; readonly message: string }
+
+/** Parsed poll response. */
+export type PollOutcome =
+  | { readonly kind: 'token'; readonly data: SimTokenData }
+  | { readonly kind: 'error'; readonly message: string }

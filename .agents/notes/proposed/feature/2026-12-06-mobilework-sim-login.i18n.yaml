@@ -1,0 +1,49 @@
+# Bilingual-pair consistency record for 2026-12-06-mobilework-sim-login.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/proposed/feature/2026-12-06-mobilework-sim-login.md
+/agent-note-mobilework-sim-account-sign-in:
+  en: 292c14777016ffcb
+  zh: 6612ce04798b0042
+/agent-note-mobilework-sim-account-sign-in/problem:
+  en: 90b4416c592b9985
+  zh: 960b43342da0aabd
+/agent-note-mobilework-sim-account-sign-in/proposal:
+  en: acd71af807ea2d72
+  zh: d2dadce73550ebac
+/agent-note-mobilework-sim-account-sign-in/proposal/integration-contract:
+  en: 16a4b4f4053b8a0d
+  zh: 819b71bfdb2396ca
+/agent-note-mobilework-sim-account-sign-in/proposal/baseurl-configuration:
+  en: 413f4f1da81b717c
+  zh: 5b72aefcee193b59
+/agent-note-mobilework-sim-account-sign-in/proposal/interface-interaction:
+  en: 6fb15ff02367dcd4
+  zh: 51285b3dd718a155
+/agent-note-mobilework-sim-account-sign-in/proposal/dsh-package-changes:
+  en: 0e4cdeaf4aebefdf
+  zh: df740729675b33c9
+/agent-note-mobilework-sim-account-sign-in/proposal/authorization-flow-in-dsh:
+  en: eb7c739682a5b22e
+  zh: 93b3ad6f84ff570a
+/agent-note-mobilework-sim-account-sign-in/proposal/deferred-model-integration:
+  en: 5d0567e0aad4cf0c
+  zh: 959b9753ae8f06f2
+/agent-note-mobilework-sim-account-sign-in/proposal/default-login-ui-in-dsh:
+  en: 62036f3a0eb6a319
+  zh: 19f47a9d20ed0e0c
+/agent-note-mobilework-sim-account-sign-in/proposal/composition-and-configuration-in-dsh:
+  en: bc3154b3dff57d3f
+  zh: 8b11d60381829416
+/agent-note-mobilework-sim-account-sign-in/proposal/session-and-verification-in-dsh:
+  en: 0ebaf8b6c8ea261b
+  zh: 3aa767726d07e76f
+/agent-note-mobilework-sim-account-sign-in/alternatives-considered:
+  en: f494c9f7d76418d9
+  zh: 2ecb95825fb66c85
+/agent-note-mobilework-sim-account-sign-in/acceptance-criteria:
+  en: 359339505e1fcc69
+  zh: 016bffeb18d8dc1e
+/agent-note-mobilework-sim-account-sign-in/risks:
+  en: 48937659d3e09b23
+  zh: f4f455a9a3ad68cc

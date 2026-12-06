@@ -3353,6 +3353,37 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-message-feedback -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-mobilework-account -->
+<a id="deepseek-aidsh-mobilework-account"></a>
+
+## `@deepseek-ai/dsh-mobilework-account`
+
+- `inject`: `credentials` · `authorization`
+- `source`: [`packages/account/mobilework-account/src/index.ts:31`](../packages/account/mobilework-account/src/index.ts)
+
+```ts config-catalog
+/** Validated deployment choices; no base URL has a built-in default. */
+export interface Config {
+  /** Full auth base including the rbacmgr mount path. */
+  baseUrl: string
+  /** OIDC client id sent with each SIM result poll. */
+  clientId: string
+  /** OIDC client type sent with each SIM result poll. */
+  clientType?: string
+  /** Client version forwarded as `X-MW-Version` and to the legitimacy check. */
+  clientVersion?: string
+  /** Delay between SIM result polls. */
+  pollIntervalMs?: number
+  /** Total time allowed for a phone confirmation. */
+  waitTimeoutMs?: number
+  /** Timeout for each individual backend request. */
+  requestTimeoutMs?: number
+  /** Whether a failed installation legitimacy check blocks sign-in. */
+  packageLegitimacyEnforce?: boolean
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-mobilework-account -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-notion -->
 <a id="deepseek-aidsh-notion"></a>
 

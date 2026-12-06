@@ -117,6 +117,13 @@
     - id: authorization
       name: '@deepseek-ai/dsh-authorization'
 
+    - id: mobilework-account
+      name: '@deepseek-ai/dsh-mobilework-account'
+      config:
+        baseUrl: !!js "process.env.OIDC_BASE_URL || ''"
+        clientId: !!js "process.env.OIDC_CLIENT_ID || ''"
+        clientVersion: !!js "process.env.X_MW_VERSION || ''"
+
     - id: deepseek-account
       name: '@deepseek-ai/dsh-deepseek-account'
       config:

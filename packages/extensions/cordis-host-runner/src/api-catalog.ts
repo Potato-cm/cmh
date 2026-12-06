@@ -3027,6 +3027,37 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'mobileworkAccount',
+    summary: 'Owns the SIM attempt, its grant, and client-safe sign-in state.',
+    description: 'Owns the SIM attempt, its grant, and client-safe sign-in state.',
+    methods: [
+      {
+        signature: '@Remote async getState(): Promise<MobileworkView>',
+        description: 'Read stored-credential presence and the latest client-safe attempt.',
+        parameters: [],
+        returns: 'current credential presence and the latest attempt view.',
+      },
+      {
+        signature: '@Remote async startSimSignIn(phone: string, challenge?: SimSignInChallenge | undefined): Promise<MobileworkView>',
+        description: 'Start a SIM push, or retry the push with a completed slider challenge.',
+        parameters: [{ name: 'phone', description: 'full MobileWork phone number, kept on the Host side.' }, { name: 'challenge', description: 'optional completed slider answer from the renderer.' }],
+        returns: 'client-safe state after the attempt settles.',
+      },
+      {
+        signature: '@Remote async cancelSimSignIn(): Promise<MobileworkView>',
+        description: 'Cancel the active SIM attempt without writing a grant.',
+        parameters: [],
+        returns: 'client-safe state after cancellation.',
+      },
+      {
+        signature: '@Remote async signOut(): Promise<MobileworkView>',
+        description: 'Remove the stored MobileWork grant.',
+        parameters: [],
+        returns: 'client-safe signed-out state.',
+      },
+    ],
+  },
+  {
     key: 'officeKit',
     summary: 'A provider lifetime owns all converters, Poppler processes, queued calls, and temporary files.',
     description: 'A provider lifetime owns all converters, Poppler processes, queued calls, and temporary files.',
@@ -9653,6 +9684,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface MessageSourceMap {\n    user: {\n        kind: \'user\';\n    };\n    model: ModelMessageSource;\n    tool: ToolMessageSource;\n    \'system-prompt\': SystemPromptMessageSource;\n}',
   },
   {
+    name: 'MobileworkView',
+    declaration: 'export interface MobileworkView {\n    readonly status: \'signed-out\' | \'credential-stored\';\n    readonly attempt: SimAttemptView | null;\n}',
+  },
+  {
     name: 'ModDefinition',
     declaration: 'export interface ModDefinition {\n    readonly name: string;\n    readonly version?: string;\n    readonly root?: string;\n    readonly options?: PluginOptions;\n    readonly register: ModRegister;\n}',
   },
@@ -11607,6 +11642,26 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SignInErrorCode',
     declaration: 'export type SignInErrorCode = \'no-response\' | \'network\' | \'protocol\' | \'expired\' | \'storage\';',
+  },
+  {
+    name: 'SimAttemptView',
+    declaration: 'export interface SimAttemptView {\n    readonly id: string;\n    readonly phase: SimSignInPhase;\n    readonly phone: string;\n    readonly errorCode?: SimSignInErrorCode | undefined;\n    readonly slider?: SimSlider | undefined;\n}',
+  },
+  {
+    name: 'SimSignInChallenge',
+    declaration: 'export interface SimSignInChallenge {\n    readonly ant: string;\n    readonly dogJson: string;\n}',
+  },
+  {
+    name: 'SimSignInErrorCode',
+    declaration: 'export type SimSignInErrorCode = \'config\' | \'network\' | \'protocol\' | \'timeout\' | \'rejected\' | \'storage\';',
+  },
+  {
+    name: 'SimSignInPhase',
+    declaration: 'export type SimSignInPhase = \'initializing\' | \'pushing\' | \'slider-required\' | \'waiting-confirmation\' | \'committing\' | \'succeeded\' | \'cancelled\' | \'failed\';',
+  },
+  {
+    name: 'SimSlider',
+    declaration: 'export interface SimSlider {\n    readonly id: string;\n    readonly captcha: string;\n}',
   },
   {
     name: 'SkillCandidate',

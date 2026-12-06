@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/account/mobilework-account/README.md
+/:
+  en: 14ee240432e2bb87
+  zh: 7295ecc98312dc6e
+/deepseek-ai-dsh-mobilework-account:
+  en: b5c76b9fe7336443
+  zh: 699b6dde5c070ba6
+/deepseek-ai-dsh-mobilework-account/summary:
+  en: ea247d7825d6e44b
+  zh: bddb4a266e46b741
+/deepseek-ai-dsh-mobilework-account/table-of-contents:
+  en: e85f80b0d9a68fb8
+  zh: 46fe271cf834d236
+/deepseek-ai-dsh-mobilework-account/use-this-package:
+  en: 6ccb66df33e9e408
+  zh: e73c27d7f2ee75cc
+/deepseek-ai-dsh-mobilework-account/dev-note:
+  en: fd212b7bf2753f62
+  zh: 440944d24dae908e
+/deepseek-ai-dsh-mobilework-account/model-experience:
+  en: 6c85b3761a9f8948
+  zh: 7006ff542babef41
+/deepseek-ai-dsh-mobilework-account/model-experience/kv-cache-effect:
+  en: 59c6b27fd746966a
+  zh: 732225a9b9fde6c4
+/deepseek-ai-dsh-mobilework-account/known-limitations-and-deferred-work:
+  en: 925e2b9b137f1d24
+  zh: 359ea003dfec21fc
