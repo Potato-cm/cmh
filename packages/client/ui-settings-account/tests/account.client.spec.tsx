@@ -10,6 +10,7 @@ import { createPlatformPages, type PlatformPages } from '../src/client/platform-
 import { AccountPlatformHost } from '../src/client/AccountPlatformHost.tsx'
 import { AccountSection, type AccountSectionInjected, type AccountSnapshot } from '../src/client/AccountSection.tsx'
 import type { AccountMenuProps } from '../src/client/AccountMenu.tsx'
+import type { SimSignInOperations } from '../src/client/sim-contract.ts'
 import type { AccountNoticesProps } from '../src/client/AccountNotices.tsx'
 import type { AccountNotificationsOwnerProps } from '../src/client/account-ui.ts'
 import type {} from '../src/client/index.ts'
@@ -662,6 +663,74 @@ it('shows the MobileWork identity and surname initial in the sidebar after sign-
   render(await accountMenu(operations, () => snapshot, false))
   expect(screen.getByText('黄臻卿')).toBeTruthy()
   expect(screen.getByText('黄')).toBeTruthy()
+})
+
+/** Build the SIM operations a signed-in MobileWork menu needs. */
+function simOperations(overrides: Partial<SimSignInOperations> = {}): SimSignInOperations {
+  return {
+    start: vi.fn(async () => ({ status: 'signed-out' as const, attempt: null })),
+    cancel: vi.fn(async () => ({ status: 'signed-out' as const, attempt: null })),
+    getRemainTokenCount: vi.fn(async () => ({ ok: true as const, balance: 14529548691 })),
+    getUsagePageUrl: vi.fn(async () => ({ ok: true as const, url: 'https://example.test/myUsage' })),
+    signOut: vi.fn(async () => undefined),
+    ...overrides,
+  }
+}
+
+it('shows the MobileWork balance as 万Token and opens the usage page on click', async () => {
+  const popup = { location: { href: '' }, opener: null as unknown, close: vi.fn() }
+  const open = vi.fn(() => popup)
+  vi.stubGlobal('open', open)
+  const sim = simOperations()
+  const operations = operationsOf({ status: 'signed-out', attempt: null })
+  const snapshot: AccountSnapshot = {
+    ...operations.hooks.account.getSnapshot(),
+    mobileworkUser: { realName: '黄臻卿' },
+    mobileworkBalance: 14529548691,
+    mobileworkBalanceStatus: 'ready',
+  }
+  render(await accountMenu({ ...operations, sim }, () => snapshot, false))
+  fireEvent.click(screen.getByRole('button', { name: en.menu }))
+  expect(screen.getByText('1,452,954.87万Token')).toBeTruthy()
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: new RegExp(en.simBalance) })) })
+  expect(sim.getUsagePageUrl).toHaveBeenCalledOnce()
+  expect(open).toHaveBeenCalledExactlyOnceWith('about:blank', '_blank')
+  expect(popup.location.href).toBe('https://example.test/myUsage')
+  expect(popup.opener).toBeNull()
+})
+
+it('refreshes the MobileWork balance without closing the menu', async () => {
+  const sim = simOperations()
+  const operations = operationsOf({ status: 'signed-out', attempt: null })
+  const snapshot: AccountSnapshot = {
+    ...operations.hooks.account.getSnapshot(),
+    mobileworkUser: { realName: '黄臻卿' },
+    mobileworkBalance: 10000,
+    mobileworkBalanceStatus: 'ready',
+  }
+  render(await accountMenu({ ...operations, sim }, () => snapshot, false))
+  fireEvent.click(screen.getByRole('button', { name: en.menu }))
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.refreshBalance })) })
+  expect(sim.getRemainTokenCount).toHaveBeenCalledOnce()
+  expect(screen.getByRole('menu')).toBeTruthy()
+})
+
+it('shows localized loading and unavailable states for the MobileWork balance', async () => {
+  const operations = operationsOf({ status: 'signed-out', attempt: null })
+  const sim = simOperations()
+  let snapshot: AccountSnapshot = {
+    ...operations.hooks.account.getSnapshot(),
+    mobileworkUser: { realName: '黄臻卿' },
+    mobileworkBalanceStatus: 'loading',
+  }
+  const view = render(await accountMenu({ ...operations, sim }, () => snapshot, false))
+  fireEvent.click(screen.getByRole('button', { name: en.menu }))
+  expect(screen.getByText(en.loading)).toBeTruthy()
+  expect(screen.getByRole('button', { name: en.refreshBalance }).hasAttribute('disabled')).toBe(true)
+  snapshot = { ...snapshot, mobileworkBalanceStatus: 'failed' }
+  view.rerender(await accountMenu({ ...operations, sim }, () => snapshot, false))
+  expect(screen.getByText(en.balanceUnavailable)).toBeTruthy()
+  expect(screen.getByRole('button', { name: en.refreshBalance }).hasAttribute('disabled')).toBe(false)
 })
 
 it('reads the account again when the user returns from the top-up view, and not from usage', async () => {

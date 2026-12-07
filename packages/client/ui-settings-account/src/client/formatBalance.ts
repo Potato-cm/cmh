@@ -19,3 +19,12 @@ function addCommas(value: string): string {
   const [integer, fraction] = value.split('.')
   return `${Number(integer).toLocaleString()}.${fraction}`
 }
+
+/**
+ * Format a MobileWork token count as 万Token, matching the MobileWork display.
+ * @param tokens - raw token count returned by the backend.
+ * @returns grouped two-decimal value in 万 units.
+ */
+export function formatWanToken(tokens: number): string {
+  return `${(tokens / 10000).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}万Token`
+}

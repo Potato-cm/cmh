@@ -1,6 +1,7 @@
 /** Operations available to the isolated native welcome renderer. */
 
 import type { AccountView, SignInAttemptId } from '@deepseek-ai/dsh-deepseek-account/types'
+import type { MobileworkView, SimSignInChallenge } from '@deepseek-ai/dsh-mobilework-account/types'
 import type { ProductEventMap } from '@deepseek-ai/dsh-client-product-analytics/types'
 import type { DesktopLocale } from './locale.ts'
 
@@ -14,6 +15,10 @@ export const WELCOME_IPC = {
   cancel: 'dsh-welcome:cancel',
   copyLink: 'dsh-welcome:copy-link',
   state: 'dsh-welcome:state',
+  simState: 'dsh-welcome:sim-state',
+  simStart: 'dsh-welcome:sim-start',
+  simCancel: 'dsh-welcome:sim-cancel',
+  simComplete: 'dsh-welcome:sim-complete',
   takeNotice: 'dsh-welcome:take-notice',
 } as const
 
@@ -39,6 +44,14 @@ export interface WelcomeOperations {
   cancelSignIn(id: SignInAttemptId): Promise<AccountView>
   /** @param id - current waiting attempt whose authorization URL is copied to the system clipboard. */
   copySignInLink(id: SignInAttemptId): Promise<void>
+  /** @returns the current client-safe MobileWork state. */
+  simState(): Promise<MobileworkView>
+  /** @param phone - MobileWork phone number. @param challenge - optional slider trace. @returns state after submitting the attempt. */
+  startSimSignIn(phone: string, challenge?: SimSignInChallenge): Promise<MobileworkView>
+  /** @returns client-safe state after cancelling the active SIM attempt. */
+  cancelSimSignIn(): Promise<MobileworkView>
+  /** @returns completion after the workspace opens with the committed MobileWork grant. */
+  completeSimSignIn(): Promise<void>
 
   /**
    * Store the official provider's key before entering the workspace.

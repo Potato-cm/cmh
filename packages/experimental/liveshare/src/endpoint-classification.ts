@@ -116,7 +116,10 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'account/watch': 'owner-only', // owner account and sign-in; the served page never reads it
   'account/watchExpiry': 'owner-only', // owner account and sign-in; the served page never reads it
   'mobilework/cancelSimSignIn': 'owner-only', // owner account and SIM sign-in; the served page never reads it
+  'mobilework/getRemainTokenCount': 'owner-only', // owner balance; the served page never reads it
   'mobilework/getState': 'owner-only', // owner account and SIM sign-in; the served page never reads it
+  'mobilework/getUsagePageUrl': 'owner-only', // owner usage page; the served page never reads it
+  'mobilework/probeSession': 'owner-only', // owner session liveness; the served page never reads it
   'mobilework/signOut': 'owner-only', // owner account and SIM sign-in; the served page never reads it
   'mobilework/startSimSignIn': 'owner-only', // owner account and SIM sign-in; the served page never reads it
   'commands/execute': 'owner-only', // owner executes a slash command

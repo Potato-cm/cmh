@@ -31,6 +31,10 @@ export interface AccountSnapshot {
   onboarding?: boolean
   /** Client-safe MobileWork identity after a successful SIM sign-in. */
   mobileworkUser?: SimUserView | undefined
+  /** Latest MobileWork token balance; null when the backend returned no number. */
+  mobileworkBalance?: number | null | undefined
+  /** Progress of the latest MobileWork balance read. */
+  mobileworkBalanceStatus?: 'loading' | 'ready' | 'failed' | undefined
   /** Desktop introduction covers the workspace during loading, saving, and exit animation.
    * True on Desktop until shell.overlay reports visibility, false in browsers; Desktop layouts must render that slot.
    */

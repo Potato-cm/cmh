@@ -147,6 +147,9 @@ function menuButtons(container: HTMLElement | null): HTMLButtonElement[] {
  * @param props.anchorRef - external element used as the CSS anchor in portal mode.
  * @param props.anchorPoint - client viewport coordinates captured when a context menu opens.
  * @param props.minWidthFromAnchor - in portal mode, keep the menu at least as wide as its anchor, bounded by viewport margins.
+ * @param props.header - custom content pinned above the scrolling items area,
+ * separated by a hairline. Owners render non-interactive summaries here; interactive
+ * controls inside it join the list's pointer handling without closing the menu.
  * @param props.footer - rows pinned below the scrolling items area, separated
  * by a hairline; contextual menus reuse an explicit leading separator. These rows stay visible while the items above scroll.
  * @param props.search - controlled field above the rows. It focuses on open unless
@@ -168,7 +171,7 @@ function menuButtons(container: HTMLElement | null): HTMLButtonElement[] {
  * document.body outside the owner's DOM subtree.
  * @returns anchor wrapper with the conditional list.
  */
-export function Menu({ open, anchor, items = [], children, submenuBackLabel, selectedId, selectedIds, onSelect, onClose, align = 'start', side = 'bottom', portal = false, closeOnPointerLeave = false, dense = false, compact = false, autoFocus = false, selection = 'check', anchorRef, anchorPoint, minWidthFromAnchor = false, footer, search, maxVisibleRows, className, listClassName, contextual = false, exiting, returnFocus, isExternalTrigger }: {
+export function Menu({ open, anchor, items = [], children, submenuBackLabel, selectedId, selectedIds, onSelect, onClose, align = 'start', side = 'bottom', portal = false, closeOnPointerLeave = false, dense = false, compact = false, autoFocus = false, selection = 'check', anchorRef, anchorPoint, minWidthFromAnchor = false, header, footer, search, maxVisibleRows, className, listClassName, contextual = false, exiting, returnFocus, isExternalTrigger }: {
   open: boolean
   /** Pointer-positioned popup: cursor clearance, grouped icons, and context gestures. */
   contextual?: boolean
@@ -184,6 +187,7 @@ export function Menu({ open, anchor, items = [], children, submenuBackLabel, sel
   /** Localized return action; omitted uses the caller's parent label with a back arrow. */
   submenuBackLabel?: string | undefined
   children?: ReactNode
+  header?: ReactNode
   footer?: readonly MenuEntry[]
   search?: {
     label: string
@@ -557,6 +561,7 @@ export function Menu({ open, anchor, items = [], children, submenuBackLabel, sel
   }
 
   const rows = <>
+    {header !== undefined && <div className={css.header} role="presentation">{header}</div>}
     <div ref={viewportRef} className={css.viewport} role="presentation">
       {items.map(entry => renderEntry(entry, itemColumns))}
       {children}

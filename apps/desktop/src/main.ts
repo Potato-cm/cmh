@@ -1508,6 +1508,19 @@ async function main(): Promise<void> {
           }
           await clipboard.writeText(platformLoginUrl(state.attempt.authorizeUrl))
         },
+        simState: async () => {
+          if (welcomeBackend === undefined) throw new Error('desktop welcome: backend unavailable')
+          return welcomeBackend.mobilework.state()
+        },
+        startSimSignIn: async (phone, challenge) => {
+          if (welcomeBackend === undefined) throw new Error('desktop welcome: backend unavailable')
+          return welcomeBackend.mobilework.start(phone, challenge)
+        },
+        cancelSimSignIn: async () => {
+          if (welcomeBackend === undefined) throw new Error('desktop welcome: backend unavailable')
+          return welcomeBackend.mobilework.cancel()
+        },
+        completeSimSignIn: enterWorkspace,
         saveApiKey: async (apiKey) => {
           if (backend.host === undefined || welcomeBackend === undefined) return { ok: false }
           const saved = await welcomeBackend.save(apiKey)
@@ -1521,6 +1534,10 @@ async function main(): Promise<void> {
       window.once('closed', () => {
         void welcomeBackend?.account.state().then((state) => {
           if (state.attempt !== null && !enteredWorkspace) return welcomeBackend?.account.cancel(state.attempt.id)
+          return undefined
+        }).catch(() => undefined)
+        void welcomeBackend?.mobilework.state().then((state) => {
+          if (state.attempt !== null && !enteredWorkspace) return welcomeBackend?.mobilework.cancel()
           return undefined
         }).catch(() => undefined)
       })

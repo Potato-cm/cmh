@@ -45,6 +45,10 @@ const operations = {
   startSignIn: async () => ({ links: { usageUrl: 'http://localhost/usage', topUpUrl: 'http://localhost/top_up' }, status: 'signed-out' as const, attempt: null }),
   cancelSignIn: async () => ({ links: { usageUrl: 'http://localhost/usage', topUpUrl: 'http://localhost/top_up' }, status: 'signed-out' as const, attempt: null }),
   copySignInLink: async () => undefined,
+  simState: async () => ({ status: 'signed-out' as const, attempt: null }),
+  startSimSignIn: async () => ({ status: 'signed-out' as const, attempt: null }),
+  cancelSimSignIn: async () => ({ status: 'signed-out' as const, attempt: null }),
+  completeSimSignIn: async () => undefined,
   saveApiKey: () => Promise.resolve({ ok: true as const }),
   skip: () => Promise.resolve(),
 }

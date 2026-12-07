@@ -1,7 +1,8 @@
 /** Sidebar account launcher and locally authoritative sign-out action. */
 import { useEffect, useRef, useState } from 'react'
 import {
-  Toast, Menu, IconEllipsisOutlineMedium, IconPaperPlaneOutlineRegular, IconSettingsOutlineRegular, IconUserOutlineRegular,
+  Toast, Menu, IconEllipsisOutlineMedium, IconPaperPlaneOutlineRegular, IconRefreshOutlineRegular,
+  IconSettingsOutlineRegular, IconUserOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { AccountSectionInjected } from './AccountSection.tsx'
@@ -9,6 +10,7 @@ import { SignOutDialog } from './SignOutDialog.tsx'
 import { SignInDialog } from './SignInDialog.tsx'
 import { LogoutIcon } from './LogoutIcon.tsx'
 import { AccountAvatar } from './AccountAvatar.tsx'
+import { formatWanToken } from './formatBalance.ts'
 import type {} from './account-ui.ts'
 import css from './AccountMenu.module.css'
 
@@ -48,6 +50,7 @@ export function AccountMenu({
   const label = profileLabel ?? mobileworkLabel ?? t('signedIn')
   const initial = mobileworkUser?.realName?.charAt(0) || mobileworkUser?.userName?.charAt(0)
   const [open, setOpen] = useState(false)
+  const [usageError, setUsageError] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
   const [signOutImpact, setSignOutImpact] = useState<boolean | 'unknown'>()
@@ -63,10 +66,58 @@ export function AccountMenu({
     if (showSimLogin !== undefined) showSimLogin()
     else void start().catch(() => undefined)
   }
+  const refreshBalance = async (): Promise<void> => {
+    if (sim === undefined) return
+    await sim.getRemainTokenCount().catch(() => undefined)
+  }
+  const openUsage = async (): Promise<void> => {
+    if (sim === undefined) return
+    const popup = window.open('about:blank', '_blank')
+    const result = await sim.getUsagePageUrl().catch(() => undefined)
+    if (result?.ok === true && popup !== null) {
+      setOpen(false)
+      trigger.current?.focus()
+      popup.opener = null
+      popup.location.href = result.url
+    } else if (result?.ok === true) {
+      setOpen(false)
+      trigger.current?.focus()
+      window.open(result.url, '_blank', 'noopener,noreferrer')
+    } else {
+      popup?.close()
+      setUsageError(true)
+    }
+  }
+  const card = mobileworkUser !== undefined && sim !== undefined
+    ? <div className={css.accountCard}>
+      <span className={css.cardAvatar}>
+        <AccountAvatar avatar={undefined} avatarFailed={avatarFailed} initial={initial} />
+      </span>
+      <div className={css.cardBody}>
+        <span className={css.cardName}>{label}</span>
+        <div className={css.cardBalanceRow}>
+          <button type="button" className={css.balanceButton} onClick={() => { void openUsage() }}>
+            <span className={css.balanceLabel}>{t('simBalance')}</span>
+            <span className={css.balanceValue}>
+              {account.mobileworkBalanceStatus === 'ready' && account.mobileworkBalance !== null && account.mobileworkBalance !== undefined
+                ? formatWanToken(account.mobileworkBalance)
+                : t(account.mobileworkBalanceStatus === 'failed' ? 'balanceUnavailable' : 'loading')}
+            </span>
+          </button>
+          <button type="button" className={css.refreshButton} aria-label={t('refreshBalance')}
+            disabled={account.mobileworkBalanceStatus === 'loading'} onClick={() => { void refreshBalance() }}>
+            <IconRefreshOutlineRegular size={14} />
+          </button>
+        </div>
+      </div>
+    </div>
+    : undefined
   return <div className={css.root} data-inset={signedIn && wide}>
     {signInNotice > 0 && <Toast key={signInNotice} text={t('modelSignInRequired')} onDone={() => { setSignInNotice(0) }} />}
     {expiryNotice && <Toast text={t('sessionExpired')} onDone={() => { setExpiryNotice(false) }} />}
+    {usageError && <Toast text={t('simUsageUnavailable')} onDone={() => { setUsageError(false) }} />}
     <Menu open={open} side="top" portal autoFocus className={css.anchor} listClassName={signedIn ? undefined : css.signedOutMenu}
+      header={card}
       anchor={<button ref={trigger} type="button" className={css.trigger} data-collapsed={!wide} data-signed-out={!signedIn} aria-label={t('menu')}
         aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(value => !value) }}>
         {signedIn

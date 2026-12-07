@@ -1,4 +1,5 @@
 import type { SignInAttemptId } from '@deepseek-ai/dsh-deepseek-account/types'
+import type { SimSignInChallenge } from '@deepseek-ai/dsh-mobilework-account/types'
 /** Native welcome window and its presentation-only renderer. */
 
 import { join } from 'node:path'
@@ -47,6 +48,13 @@ export function welcomeWindowOptions(platform: NodeJS.Platform, locale: DesktopL
   }
 }
 
+function parseSimChallenge(value: unknown): SimSignInChallenge {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('desktop welcome: invalid slider challenge')
+  const record = value as Record<string, unknown>
+  if (typeof record.ant !== 'string' || typeof record.dogJson !== 'string') throw new Error('desktop welcome: invalid slider challenge')
+  return { ant: record.ant, dogJson: record.dogJson }
+}
+
 let disposeActiveHandlers: (() => void) | undefined
 
 /**
@@ -67,6 +75,7 @@ export async function openWelcomeWindow(locale: DesktopLocale, operations: Welco
     for (const channel of [
       WELCOME_IPC.analyticsEnabled, WELCOME_IPC.analytics, WELCOME_IPC.takeNotice, WELCOME_IPC.saveApiKey,
       WELCOME_IPC.skip, WELCOME_IPC.start, WELCOME_IPC.cancel, WELCOME_IPC.copyLink,
+      WELCOME_IPC.simState, WELCOME_IPC.simStart, WELCOME_IPC.simCancel, WELCOME_IPC.simComplete,
     ]) {
       ipcMain.removeHandler(channel)
     }
@@ -113,6 +122,14 @@ export async function openWelcomeWindow(locale: DesktopLocale, operations: Welco
     if (typeof id !== 'string') throw new Error('desktop welcome: invalid attempt')
     return operations.copySignInLink(id as SignInAttemptId)
   })
+  ipcMain.handle(WELCOME_IPC.simState, async (event) => { assertSender(event); return operations.simState() })
+  ipcMain.handle(WELCOME_IPC.simStart, async (event, phone: unknown, challenge: unknown) => {
+    assertSender(event)
+    if (typeof phone !== 'string' || phone.trim() === '') throw new Error('desktop welcome: invalid phone')
+    return operations.startSimSignIn(phone.trim(), challenge === undefined ? undefined : parseSimChallenge(challenge))
+  })
+  ipcMain.handle(WELCOME_IPC.simCancel, async (event) => { assertSender(event); return operations.cancelSimSignIn() })
+  ipcMain.handle(WELCOME_IPC.simComplete, async (event) => { assertSender(event); await operations.completeSimSignIn() })
   window.once('closed', disposeHandlers)
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event) => { event.preventDefault() })

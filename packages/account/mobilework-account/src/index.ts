@@ -7,8 +7,14 @@ import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import Schema from '@deepseek-ai/schemastery'
 import { z } from 'zod'
 import { headlessInteraction } from './interaction.ts'
-import { finishLogin, maskPhone, pollResult, SimProtocolError, triggerPush, validateBaseUrl } from './protocol.ts'
-import type { MobileworkView, SimAttemptView, SimSignInChallenge, SimSignInErrorCode } from './types.ts'
+import {
+  finishLogin, getRemainTokenCount, getUsagePageUrl, maskPhone, pollResult, probeSession,
+  remoteLogout, SimProtocolError, triggerPush, validateBaseUrl,
+} from './protocol.ts'
+import type {
+  MobileworkView, SimAttemptView, SimBalanceResult, SimProbeStatus,
+  SimSignInChallenge, SimSignInErrorCode, SimUsageUrlResult,
+} from './types.ts'
 
 export type * from './types.ts'
 
@@ -45,6 +51,18 @@ export interface Config {
   requestTimeoutMs?: number
   /** Whether a failed installation legitimacy check blocks sign-in. */
   packageLegitimacyEnforce?: boolean
+  /** OIDC client id used for the WEB temporary authorization code. */
+  oidcClientId?: string
+  /** Optional redirect URI included in the WEB authorization request. */
+  usageRedirectUri?: string
+  /** Interval between session liveness probes while a grant is stored. */
+  sessionProbeIntervalMs?: number
+  /** Timeout for a single session liveness probe. */
+  sessionProbeTimeoutMs?: number
+  /** Timeout for the best-effort remote logout request. */
+  logoutTimeoutMs?: number
+  /** Timeout for balance and WEB authorization requests. */
+  balanceTimeoutMs?: number
 }
 
 /** Runtime validation for deployment-varying SIM settings. */
@@ -57,6 +75,12 @@ const Config = Schema.object({
   waitTimeoutMs: Schema.number().min(1_000).max(120_000).step(1).default(57_000),
   requestTimeoutMs: Schema.number().min(1_000).max(60_000).step(1).default(15_000),
   packageLegitimacyEnforce: Schema.boolean().default(true),
+  oidcClientId: Schema.string().default(''),
+  usageRedirectUri: Schema.string().default(''),
+  sessionProbeIntervalMs: Schema.number().min(30_000).max(3_600_000).step(1).default(900_000),
+  sessionProbeTimeoutMs: Schema.number().min(1_000).max(30_000).step(1).default(10_000),
+  logoutTimeoutMs: Schema.number().min(1_000).max(30_000).step(1).default(5_000),
+  balanceTimeoutMs: Schema.number().min(1_000).max(30_000).step(1).default(10_000),
 })
 
 /** Fully resolved configuration with required deployment values. */
@@ -69,6 +93,12 @@ export interface ResolvedConfig extends Config {
   readonly waitTimeoutMs: number
   readonly requestTimeoutMs: number
   readonly packageLegitimacyEnforce: boolean
+  readonly oidcClientId: string
+  readonly usageRedirectUri: string
+  readonly sessionProbeIntervalMs: number
+  readonly sessionProbeTimeoutMs: number
+  readonly logoutTimeoutMs: number
+  readonly balanceTimeoutMs: number
 }
 
 interface Attempt {
@@ -108,6 +138,10 @@ export class MobileworkAccount extends TypertRemoteService {
         return attempt.running
       },
     })
+    ctx.effect(() => {
+      const timer = setInterval(() => { void this.probeSession().catch(() => undefined) }, this.config.sessionProbeIntervalMs)
+      return () => { clearInterval(timer) }
+    }, 'mobilework: periodic session probe')
   }
 
   async [Service.init](): Promise<void> {
@@ -198,14 +232,60 @@ export class MobileworkAccount extends TypertRemoteService {
     return this.getState()
   }
 
-  /** Remove the stored MobileWork grant.
+  private async readAccessToken(): Promise<string | undefined> {
+    const record = await this.host.credentials.readRecord(KEY)
+    if (record?.kind !== 'grant') return undefined
+    const parsed = grant.safeParse(record.payload)
+    return parsed.success ? parsed.data.token : undefined
+  }
+
+  private async clearGrant(): Promise<void> {
+    const record = await this.host.credentials.readRecord(KEY)
+    if (record !== undefined) await this.host.credentials.deleteRecord(KEY)
+    this.lastView = null
+  }
+
+  /** Probe the stored session and clear only explicitly expired credentials.
+   * @returns client-safe liveness status.
+   */
+  @Remote
+  async probeSession(): Promise<SimProbeStatus> {
+    const token = await this.readAccessToken()
+    if (token === undefined) return 'expired'
+    const status = await probeSession(this.config, token, AbortSignal.any([]))
+    if (status === 'expired') await this.clearGrant()
+    return status
+  }
+
+  /** Read the current month's remaining token balance without exposing the token.
+   * @returns client-safe balance result.
+   */
+  @Remote
+  async getRemainTokenCount(): Promise<SimBalanceResult> {
+    const token = await this.readAccessToken()
+    if (token === undefined) return { ok: false, error: 'not signed in' }
+    return getRemainTokenCount(this.config, token, AbortSignal.any([]))
+  }
+
+  /** Build the authenticated "my usage" page URL for the caller to open.
+   * @returns client-safe URL result.
+   */
+  @Remote
+  async getUsagePageUrl(): Promise<SimUsageUrlResult> {
+    const token = await this.readAccessToken()
+    if (token === undefined) return { ok: false, error: 'not signed in' }
+    return getUsagePageUrl(this.config, token, AbortSignal.any([]))
+  }
+
+  /** Invalidate the server session best-effort, then remove the stored grant.
    * @returns client-safe signed-out state.
    */
   @Remote
   async signOut(): Promise<MobileworkView> {
     await this.cancelSimSignIn()
-    const record = await this.host.credentials.readRecord(KEY)
-    if (record !== undefined) await this.host.credentials.deleteRecord(KEY)
+    const token = await this.readAccessToken()
+    if (token !== undefined) await remoteLogout(this.config, token, AbortSignal.any([]))
+    await this.clearGrant()
     return this.getState()
   }
 

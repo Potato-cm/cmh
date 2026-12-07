@@ -1,6 +1,10 @@
 /** MobileWork SIM backend protocol. No response body or token is logged. */
+import { createHash, randomBytes } from 'node:crypto'
 import type { ResolvedConfig } from './index.ts'
-import type { PollOutcome, PushOutcome, SimCaptcha, SimSignInErrorCode, SimSlider, SimTokenData } from './types.ts'
+import type {
+  PollOutcome, PushOutcome, SimBalanceResult, SimCaptcha, SimProbeStatus,
+  SimSignInErrorCode, SimSlider, SimTokenData, SimUsageUrlResult,
+} from './types.ts'
 
 /** Bounded protocol failure with a client-safe classification. */
 export class SimProtocolError extends Error {
@@ -52,8 +56,7 @@ interface Envelope {
   readonly message: string
 }
 
-async function readJson(response: Response): Promise<Envelope> {
-  if (!response.ok) throw new SimProtocolError('network', `HTTP ${String(response.status)}`)
+async function readEnvelope(response: Response): Promise<Envelope> {
   const text = await response.text()
   if (Buffer.byteLength(text) > MAX_BODY_BYTES) throw new SimProtocolError('protocol', 'response too large')
   let value: unknown
@@ -71,6 +74,11 @@ async function readJson(response: Response): Promise<Envelope> {
   }
 }
 
+async function readJson(response: Response): Promise<Envelope> {
+  if (!response.ok) throw new SimProtocolError('network', `HTTP ${String(response.status)}`)
+  return readEnvelope(response)
+}
+
 function requestSignal(signal: AbortSignal, timeoutMs: number): AbortSignal {
   return AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
 }
@@ -82,7 +90,7 @@ function requestHeaders(config: ResolvedConfig): Record<string, string> {
 }
 
 async function postEnvelope(url: string, body: unknown, config: ResolvedConfig, signal: AbortSignal,
-  authorization?: string): Promise<Envelope> {
+  authorization?: string, timeoutMs = config.requestTimeoutMs): Promise<Envelope> {
   let response: Response
   try {
     response = await fetch(url, {
@@ -92,7 +100,7 @@ async function postEnvelope(url: string, body: unknown, config: ResolvedConfig, 
         ...(authorization ? { Authorization: authorization } : {}),
       },
       body: JSON.stringify(body),
-      signal: requestSignal(signal, config.requestTimeoutMs),
+      signal: requestSignal(signal, timeoutMs),
       redirect: 'error',
     })
   } catch (error) {
@@ -232,13 +240,14 @@ export async function pollResult(config: ResolvedConfig, phone: string, state: s
   throw new SimProtocolError('timeout', 'SIM confirmation timed out')
 }
 
-async function getAuthorized(url: string, authorization: string, config: ResolvedConfig, signal: AbortSignal): Promise<Envelope> {
+async function getAuthorized(url: string, authorization: string, config: ResolvedConfig, signal: AbortSignal,
+  timeoutMs = config.requestTimeoutMs): Promise<Envelope> {
   let response: Response
   try {
     response = await fetch(url, {
       method: 'GET',
       headers: { Authorization: authorization },
-      signal: requestSignal(signal, config.requestTimeoutMs),
+      signal: requestSignal(signal, timeoutMs),
       redirect: 'error',
     })
   } catch (error) {
@@ -302,4 +311,126 @@ export async function finishLogin(config: ResolvedConfig, tokenData: SimTokenDat
     return
   }
   throw new SimProtocolError('rejected', available.message || 'installation is not permitted')
+}
+
+/** Probe the stored session without destroying it on a transient outage.
+ * @param config - resolved deployment configuration.
+ * @param token - normalized MobileWork access token.
+ * @param signal - caller cancellation signal.
+ * @returns `active`, `expired`, or `unknown` for transport and server faults.
+ */
+export async function probeSession(config: ResolvedConfig, token: string, signal: AbortSignal): Promise<SimProbeStatus> {
+  let response: Response
+  try {
+    response = await fetch(`${config.baseUrl}/gm/client/ping`, {
+      method: 'GET',
+      headers: { Authorization: `${BEARER}${token}` },
+      signal: requestSignal(signal, config.sessionProbeTimeoutMs),
+      redirect: 'error',
+    })
+  } catch (error) {
+    if (signal.aborted) throw error
+    return 'unknown'
+  }
+  if (response.status === 401 || response.status === 403) return 'expired'
+  if (!response.ok) return 'unknown'
+  try {
+    return (await readEnvelope(response)).code === 200 ? 'active' : 'expired'
+  } catch (_invalidProbeResponse) {
+    return 'unknown'
+  }
+}
+
+/** Best-effort server-side logout; local credential cleanup always follows.
+ * @param config - resolved deployment configuration.
+ * @param token - normalized MobileWork access token.
+ * @param signal - caller cancellation signal.
+ * @returns after the request succeeds, fails, or times out.
+ */
+export async function remoteLogout(config: ResolvedConfig, token: string, signal: AbortSignal): Promise<void> {
+  const url = `${config.baseUrl}/gm/user/logout?access_token=${encodeURIComponent(token)}`
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      signal: requestSignal(signal, config.logoutTimeoutMs),
+      redirect: 'error',
+    })
+    if (!response.ok) console.warn('[mobilework-account] remote logout failed', { status: response.status })
+  } catch (error) {
+    if (signal.aborted) throw error
+    console.warn('[mobilework-account] remote logout failed', { kind: 'network' })
+  }
+}
+
+/** Read the current month's remaining token balance.
+ * @param config - resolved deployment configuration.
+ * @param token - normalized MobileWork access token.
+ * @param signal - caller cancellation signal.
+ * @returns a client-safe balance or failure without exposing the token.
+ */
+export async function getRemainTokenCount(config: ResolvedConfig, token: string, signal: AbortSignal): Promise<SimBalanceResult> {
+  try {
+    const envelope = await postEnvelope(`${new URL(config.baseUrl).origin}/mw2yunxi/tokensmgr/api/tokensCheck/getRemainTokenCount`,
+      {}, config, signal, `${BEARER}${token}`, config.balanceTimeoutMs)
+    if (envelope.code !== 200) return { ok: false, error: envelope.message || 'balance request failed' }
+    const data = envelope.data
+    if (typeof data === 'number' && Number.isFinite(data)) return { ok: true, balance: data }
+    if (typeof data === 'string' && data.trim()) {
+      const parsed = Number(data.trim())
+      if (Number.isFinite(parsed)) return { ok: true, balance: parsed }
+    }
+    return { ok: true, balance: null }
+  } catch (error) {
+    if (signal.aborted) throw error
+    return { ok: false, error: 'balance request failed' }
+  }
+}
+
+/** Build the authenticated "my usage" page URL through a WEB temporary code.
+ * @param config - resolved deployment configuration.
+ * @param token - normalized MobileWork access token.
+ * @param signal - caller cancellation signal.
+ * @returns a client-safe URL that the caller opens in the appropriate browser surface.
+ */
+export async function getUsagePageUrl(config: ResolvedConfig, token: string, signal: AbortSignal): Promise<SimUsageUrlResult> {
+  const clientId = config.oidcClientId || config.clientId
+  if (!clientId) return { ok: false, error: 'OIDC client id is not configured' }
+  const state = randomBytes(32).toString('base64url')
+  const nonce = randomBytes(32).toString('base64url')
+  const verifier = randomBytes(64).toString('base64url')
+  const payload: Record<string, string> = {
+    response_type: 'code',
+    client_id: clientId,
+    state,
+    nonce,
+    target: 'WEB',
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256',
+  }
+  if (config.usageRedirectUri) payload.redirect_uri = config.usageRedirectUri
+  try {
+    const envelope = await postEnvelope(`${config.baseUrl}/gm/oauth/code`, payload, config, signal,
+      `${BEARER}${token}`, config.balanceTimeoutMs)
+    if (envelope.code !== 200) return { ok: false, error: envelope.message || 'WEB authorization failed' }
+    const data = envelope.data
+    if (typeof data !== 'object' || data === null) return { ok: false, error: 'WEB authorization response is invalid' }
+    const record = data as Record<string, unknown>
+    const fields = ['state', 'code', 'grant_type'] as const
+    if (fields.some(field => typeof record[field] !== 'string' || record[field] === '')) {
+      return { ok: false, error: 'WEB authorization response is invalid' }
+    }
+    const query = new URLSearchParams({
+      state: record.state as string,
+      code_verifier: verifier,
+      code: record.code as string,
+      grant_type: record.grant_type as string,
+      platform: 'mobilework',
+    })
+    const url = new URL('/mw2yunxi/bbsweb/', new URL(config.baseUrl).origin)
+    url.hash = `#/agentCenter/myUsage?${query.toString()}`
+    return { ok: true, url: url.toString() }
+  } catch (error) {
+    if (signal.aborted) throw error
+    return { ok: false, error: 'WEB authorization failed' }
+  }
 }

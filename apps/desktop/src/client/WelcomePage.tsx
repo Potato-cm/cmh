@@ -4,9 +4,25 @@ import type { SyntheticEvent } from 'react'
 import { Toast } from '@deepseek-ai/dsh-client-ui-primitives/src/client/Toast.tsx'
 import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives/src/client/StateDot.tsx'
 import type { AccountView } from '@deepseek-ai/dsh-deepseek-account/types'
+import type { MobileworkView, SimSignInChallenge } from '@deepseek-ai/dsh-mobilework-account/types'
+import { SimSlider } from '@deepseek-ai/dsh-client-ui-settings-account/src/client/SimSlider.tsx'
+import {
+  de as accountDe, en as accountEn, es as accountEs, fr as accountFr, ja as accountJa,
+  pt as accountPt, ru as accountRu, zh as accountZh,
+} from '@deepseek-ai/dsh-client-ui-settings-account/src/client/locales.ts'
 import type { WelcomeApi } from '../welcome-api.ts'
 
-type Page = 'entry' | 'key' | 'account'
+type Page = 'entry' | 'key' | 'account' | 'sim'
+
+const accountLocales = {
+  en: accountEn, zh: accountZh, ja: accountJa, es: accountEs,
+  fr: accountFr, de: accountDe, ru: accountRu, pt: accountPt,
+} as const
+
+function formatCountdown(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+}
 
 /**
  * Render the standalone welcome flow using shell-owned operations and localized copy.
@@ -35,6 +51,13 @@ export function Welcome({ api }: { api: WelcomeApi }) {
   const input = useRef<HTMLInputElement>(null)
   const keyButton = useRef<HTMLButtonElement>(null)
   const focusEntry = useRef(false)
+  const accountCopy = accountLocales[api.id as keyof typeof accountLocales] ?? accountEn
+  const [simPhone, setSimPhone] = useState('')
+  const [simView, setSimView] = useState<MobileworkView | null>(null)
+  const [simBusy, setSimBusy] = useState(false)
+  const [simError, setSimError] = useState('')
+  const [simRetryIn, setSimRetryIn] = useState(0)
+  const simCooling = simRetryIn > 0
 
   function navigate(next: Page) {
     pageRef.current = next
@@ -84,6 +107,53 @@ export function Welcome({ api }: { api: WelcomeApi }) {
     const timer = setTimeout(() => { setCopyFeedback({ status: 'idle' }) }, 2000)
     return () => { clearTimeout(timer) }
   }, [copyFeedback])
+
+  useEffect(() => {
+    if (simRetryIn <= 0) return
+    const timer = setInterval(() => { setSimRetryIn(value => Math.max(0, value - 1)) }, 1000)
+    return () => { clearInterval(timer) }
+  }, [simCooling])
+
+  async function submitSim(challenge?: SimSignInChallenge) {
+    if (simBusy || simRetryIn > 0 || simPhone.trim() === '') return
+    setSimBusy(true)
+    setSimError('')
+    if (challenge !== undefined) setSimRetryIn(60)
+    try {
+      const state = await api.startSimSignIn(simPhone.trim(), challenge)
+      if (!mounted.current) return
+      setSimView(state)
+      if (state.attempt?.phase === 'slider-required') return
+      if (state.status === 'credential-stored' || state.attempt?.phase === 'succeeded') {
+        await api.completeSimSignIn()
+        return
+      }
+      if (state.attempt?.phase === 'failed') {
+        setSimError(state.attempt.errorMessage ?? accountCopy.simError)
+        setSimRetryIn(60)
+      }
+    } catch {
+      if (mounted.current) {
+        setSimError(accountCopy.simError)
+        setSimRetryIn(60)
+      }
+    } finally {
+      if (mounted.current) setSimBusy(false)
+    }
+  }
+
+  async function cancelSim() {
+    try {
+      const state = await api.cancelSimSignIn()
+      if (!mounted.current) return
+      setSimView(state)
+      setSimRetryIn(0)
+      setSimError('')
+      navigate('entry')
+    } catch {
+      if (mounted.current) setSimError(accountCopy.simError)
+    }
+  }
 
   async function saveKey(event: SyntheticEvent) {
     event.preventDefault()
@@ -170,7 +240,7 @@ export function Welcome({ api }: { api: WelcomeApi }) {
   const title = phase === 'initializing' ? m.welcomeAuthStarting
     : waiting ? m.welcomeAuthWaiting : phase === 'expired' ? m.welcomeAuthExpired
       : phase === 'failed' ? m.welcomeAuthFailed : m.welcomeAuthExchanging
-  const heading = page === 'entry' ? 'welcome-heading' : page === 'key' ? 'key-title' : 'auth-status'
+  const heading = page === 'entry' ? 'welcome-heading' : page === 'key' ? 'key-title' : page === 'sim' ? 'sim-title' : 'auth-status'
 
   return <>
     {expiryNotice && <Toast text={m.welcomeSessionExpired} onDone={() => { setExpiryNotice(false) }} />}
@@ -209,9 +279,35 @@ export function Welcome({ api }: { api: WelcomeApi }) {
           disabled={cancelling || phase === 'committing' || phase === 'succeeded' || (phase === 'initializing' && !attempt?.id)}
           onClick={() => { void cancel() }}>{m.welcomeAuthCancel}</button>
       </div>
+      <section id="sim-page" className="key-heading" hidden={page !== 'sim'}>
+        <h1 id="sim-title">{m.welcomeSimSignIn}</h1>
+        <p id="sim-error" className="sim-error" role="alert" hidden={simError === ''}>{simError}</p>
+        {simView?.attempt?.slider !== undefined && simView.attempt.slider !== null
+          ? <SimSlider ant={simView.attempt.slider.id} captcha={simView.attempt.slider.captcha}
+            hint={accountCopy.simSliderPrompt} solvedHint={accountCopy.simSliderSolved}
+            onSolved={(challenge) => { void submitSim(challenge) }} />
+          : <div className="key-field">
+            <label className="visually-hidden" htmlFor="sim-phone">{accountCopy.simPhoneLabel}</label>
+            <input id="sim-phone" className="sim-input" type="tel" inputMode="tel" autoComplete="tel"
+              aria-label={accountCopy.simPhoneLabel} placeholder={accountCopy.simPhonePlaceholder}
+              value={simPhone} disabled={simBusy || simCooling}
+              onChange={(event) => { setSimPhone(event.target.value); setSimError('') }} />
+          </div>}
+        <p id="sim-waiting" hidden={!simBusy || simView?.attempt?.phase !== 'waiting-confirmation'}>{accountCopy.simWaiting}</p>
+      </section>
+      <div id="sim-actions" className="actions" hidden={page !== 'sim'}>
+        <button id="sim-login" className="primary" type="button"
+          disabled={simBusy || simCooling || simPhone.trim() === '' || simView?.attempt?.phase === 'slider-required'}
+          onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void submitSim() }}>
+          {simBusy ? <StateDot state="ongoing" size={16} className="welcome-loading" />
+            : simCooling ? formatCountdown(simRetryIn) : accountCopy.simSignIn}
+        </button>
+        <button id="sim-back" className="secondary" type="button" disabled={simBusy} onClick={() => { void cancelSim() }}>{m.welcomeAuthCancel}</button>
+      </div>
       <div id="entry-actions" className="actions" hidden={page !== 'entry'}>
         <button id="sign-in" className="primary" type="button" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}>{m.welcomeSignIn}</button>
         <button ref={keyButton} id="api-key" className="secondary" type="button" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}>{m.welcomeApiKey}</button>
+        <button id="sim-sign-in" className="secondary" type="button" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); setSimPhone(''); setSimView(null); setSimError(''); setSimRetryIn(0); navigate('sim') }}>{m.welcomeSimSignIn}</button>
       </div>
       <div id="key-actions" className="actions" hidden={page !== 'key'}>
         <button id="save-key" className="primary" type="submit" form="key-form" disabled={busy || draft.trim() === ''}>{m.welcomeKeySave}</button>

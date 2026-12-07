@@ -1,4 +1,5 @@
 import type { AccountView, SignInAttemptId } from '@deepseek-ai/dsh-deepseek-account/types'
+import type { MobileworkView, SimSignInChallenge } from '@deepseek-ai/dsh-mobilework-account/types'
 /** Localized welcome copy and write-only credential actions. */
 
 import { contextBridge, ipcRenderer } from 'electron'
@@ -18,6 +19,11 @@ const api: WelcomeApi = {
   startSignIn: () => ipcRenderer.invoke(WELCOME_IPC.start) as Promise<AccountView>,
   cancelSignIn: (id: SignInAttemptId) => ipcRenderer.invoke(WELCOME_IPC.cancel, id) as Promise<AccountView>,
   copySignInLink: (id: SignInAttemptId) => ipcRenderer.invoke(WELCOME_IPC.copyLink, id) as Promise<void>,
+  simState: () => ipcRenderer.invoke(WELCOME_IPC.simState) as Promise<MobileworkView>,
+  startSimSignIn: (phone: string, challenge?: SimSignInChallenge) =>
+    ipcRenderer.invoke(WELCOME_IPC.simStart, phone, challenge) as Promise<MobileworkView>,
+  cancelSimSignIn: () => ipcRenderer.invoke(WELCOME_IPC.simCancel) as Promise<MobileworkView>,
+  completeSimSignIn: () => ipcRenderer.invoke(WELCOME_IPC.simComplete) as Promise<void>,
   onAccountState: (listener) => {
     const receive = (_event: Electron.IpcRendererEvent, state: AccountView): void =>{  listener(state) }
     ipcRenderer.on(WELCOME_IPC.state, receive)

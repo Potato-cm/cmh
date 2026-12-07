@@ -22,6 +22,10 @@ function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotic
     startSignIn: vi.fn(async (): Promise<AccountView> => ({ links: { usageUrl: 'http://localhost/usage', topUpUrl: 'http://localhost/top_up' }, status: 'signed-out', attempt: null })),
     cancelSignIn: vi.fn(async (): Promise<AccountView> => ({ links: { usageUrl: 'http://localhost/usage', topUpUrl: 'http://localhost/top_up' }, status: 'signed-out', attempt: null })),
     copySignInLink: vi.fn(async () => undefined),
+    simState: vi.fn(async () => ({ status: 'signed-out' as const, attempt: null })),
+    startSimSignIn: vi.fn(async () => ({ status: 'signed-out' as const, attempt: null })),
+    cancelSimSignIn: vi.fn(async () => ({ status: 'signed-out' as const, attempt: null })),
+    completeSimSignIn: vi.fn(async () => undefined),
     ...resolveDesktopLocale(language),
     saveApiKey: vi.fn<(value: string) => Promise<WelcomeSaveResult>>().mockResolvedValue({ ok: true }),
     skip: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
@@ -327,6 +331,16 @@ it.each(['zh-CN', 'en'])('returns from completed sign-in to the initial page aft
   expect(view.button('#sign-in').closest('[hidden]')).toBeNull()
   expect(view.document.querySelector<HTMLElement>('#auth-page')!.hidden).toBe(true)
   await expect(view.copy()).toMatchFileSnapshot(`./expected/welcome/${language}.expected.txt`)
+})
+
+it('offers SIM sign-in and starts verification with the entered phone number', async () => {
+  const view = mount()
+  expect(view.button('#sim-sign-in')).toBeTruthy()
+  fireEvent.click(view.button('#sim-sign-in'))
+  const phone = view.document.querySelector<HTMLInputElement>('#sim-phone')!
+  fireEvent.change(phone, { target: { value: '15005059523' } })
+  await act(async () => { fireEvent.click(view.button('#sim-login')) })
+  expect(view.api.startSimSignIn).toHaveBeenCalledWith('15005059523', undefined)
 })
 
 it('reports each return to the welcome entry once, including account cancellation', async () => {

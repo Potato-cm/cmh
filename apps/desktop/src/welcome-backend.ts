@@ -1,4 +1,5 @@
 import type { ProductEvent } from '@deepseek-ai/dsh-client-product-analytics/types'
+import type { MobileworkView, SimAttemptView, SimSignInChallenge, SimUserView } from '@deepseek-ai/dsh-mobilework-account/types'
 /** Native welcome operations using the shared Web authentication and RPC APIs. */
 
 import { randomUUID } from 'node:crypto'
@@ -14,11 +15,22 @@ export interface WelcomeState {
   readonly themePreference: 'light' | 'dark' | 'system'
 }
 
+/** MobileWork operations available before the workspace is visible. */
+export interface DesktopWelcomeMobileworkBackend {
+  /** @returns the current client-safe SIM state. */
+  state(): Promise<MobileworkView>
+  /** @param phone - MobileWork phone number. @param challenge - optional slider trace. @returns state after submitting. */
+  start(phone: string, challenge?: SimSignInChallenge): Promise<MobileworkView>
+  /** @returns client-safe state after cancelling the active attempt. */
+  cancel(): Promise<MobileworkView>
+}
+
 /** Narrow operations available to the native welcome flow. */
 export interface DesktopWelcomeBackend {
   /** @returns the current Host policy; every read observes live configuration. */
   analyticsEnabled(): Promise<boolean>
   readonly account: DesktopAccountBackend
+  readonly mobilework: DesktopWelcomeMobileworkBackend
   /** @param event - desktop-owned fields. @returns after local Host intake. */
   report(event: ProductEvent): Promise<void>
   /** @returns Configured-key presence and the shared language and theme preferences, without credential values. */
@@ -34,6 +46,79 @@ export interface DesktopWelcomeBackend {
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function optionalString(value: unknown, field: string): string | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string') throw new Error(`desktop welcome: invalid ${field}`)
+  return value
+}
+
+function optionalNumber(value: unknown, field: string): number | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`desktop welcome: invalid ${field}`)
+  return value
+}
+
+function parseSimUser(value: unknown): SimUserView | undefined {
+  if (value === undefined) return undefined
+  if (!record(value)) throw new Error('desktop welcome: invalid MobileWork user')
+  return {
+    ...(optionalString(value.realName, 'MobileWork user name') === undefined ? {} : { realName: value.realName as string }),
+    ...(optionalString(value.userName, 'MobileWork user account') === undefined ? {} : { userName: value.userName as string }),
+    ...(optionalString(value.phoneNumber, 'MobileWork phone') === undefined ? {} : { phoneNumber: value.phoneNumber as string }),
+    ...(optionalString(value.orgName, 'MobileWork organization') === undefined ? {} : { orgName: value.orgName as string }),
+  }
+}
+
+function parseSimAttempt(value: unknown): SimAttemptView | null {
+  if (value === null) return null
+  if (!record(value) || typeof value.id !== 'string' || typeof value.phase !== 'string' || typeof value.phone !== 'string') {
+    throw new Error('desktop welcome: invalid MobileWork attempt')
+  }
+  const phases: readonly string[] = ['initializing', 'pushing', 'slider-required', 'waiting-confirmation', 'committing', 'succeeded', 'cancelled', 'failed']
+  if (!phases.includes(value.phase)) throw new Error('desktop welcome: invalid MobileWork phase')
+  const slider = value.slider
+  let parsedSlider: SimAttemptView['slider']
+  if (slider !== undefined) {
+    if (!record(slider) || typeof slider.id !== 'string' || !record(slider.captcha)) throw new Error('desktop welcome: invalid slider challenge')
+    const captcha = slider.captcha
+    if (typeof captcha.type !== 'string' || typeof captcha.backgroundImage !== 'string' || typeof captcha.templateImage !== 'string') {
+      throw new Error('desktop welcome: invalid slider captcha')
+    }
+    parsedSlider = {
+      id: slider.id,
+      captcha: {
+        type: captcha.type,
+        backgroundImage: captcha.backgroundImage,
+        templateImage: captcha.templateImage,
+        ...(optionalString(captcha.backgroundImageTag, 'slider background tag') === undefined ? {} : { backgroundImageTag: captcha.backgroundImageTag as string }),
+        ...(optionalString(captcha.templateImageTag, 'slider template tag') === undefined ? {} : { templateImageTag: captcha.templateImageTag as string }),
+        ...(optionalNumber(captcha.backgroundImageWidth, 'slider background width') === undefined ? {} : { backgroundImageWidth: captcha.backgroundImageWidth as number }),
+        ...(optionalNumber(captcha.backgroundImageHeight, 'slider background height') === undefined ? {} : { backgroundImageHeight: captcha.backgroundImageHeight as number }),
+        ...(optionalNumber(captcha.templateImageWidth, 'slider template width') === undefined ? {} : { templateImageWidth: captcha.templateImageWidth as number }),
+        ...(optionalNumber(captcha.templateImageHeight, 'slider template height') === undefined ? {} : { templateImageHeight: captcha.templateImageHeight as number }),
+      },
+    }
+  }
+  return {
+    id: value.id,
+    phase: value.phase as SimAttemptView['phase'],
+    phone: value.phone,
+    ...(optionalString(value.errorMessage, 'MobileWork error') === undefined ? {} : { errorMessage: value.errorMessage as string }),
+    ...(parsedSlider === undefined ? {} : { slider: parsedSlider }),
+  }
+}
+
+function parseMobileworkView(value: unknown): MobileworkView {
+  if (!record(value) || (value.status !== 'signed-out' && value.status !== 'credential-stored') || !('attempt' in value)) {
+    throw new Error('desktop welcome: invalid MobileWork state')
+  }
+  return {
+    status: value.status,
+    attempt: parseSimAttempt(value.attempt),
+    ...(parseSimUser(value.user) === undefined ? {} : { user: parseSimUser(value.user) as SimUserView }),
+  }
 }
 
 /**
@@ -69,6 +154,20 @@ export function connectDesktopWelcome(
     return envelope.result.value
   }
   const account = desktopAccountBackend(origin, invoke, cookie)
+  const mobilework: DesktopWelcomeMobileworkBackend = {
+    async state() {
+      return parseMobileworkView(await invoke({ namespace: 'mobilework', method: 'getState', args: {} }))
+    },
+    async start(phone, challenge) {
+      return parseMobileworkView(await invoke({
+        namespace: 'mobilework', method: 'startSimSignIn',
+        args: { phone, ...(challenge === undefined ? {} : { challenge }) },
+      }))
+    },
+    async cancel() {
+      return parseMobileworkView(await invoke({ namespace: 'mobilework', method: 'cancelSimSignIn', args: {} }))
+    },
+  }
   const settingsAndReference = async () => {
     const settings = await invoke({ namespace: 'settings', method: 'describe', args: {} })
     if (!record(settings) || !Array.isArray(settings.namespaces)) throw new Error('desktop welcome: missing settings namespaces')
@@ -122,7 +221,8 @@ export function connectDesktopWelcome(
     }
     if (ref !== undefined && !record(states[ref])) throw new Error('desktop welcome: missing credential metadata')
     return {
-      loggedIn: (await account.state()).status === 'credential-stored',
+      loggedIn: (await account.state()).status === 'credential-stored'
+        || (await mobilework.state()).status === 'credential-stored',
       hasApiKey: Object.values(states).some(value => record(value) && value.configured === true),
       writable: ref !== undefined && record(states[ref]) && states[ref].writable === true,
       localePreference: localePreference(namespaces),
@@ -131,6 +231,7 @@ export function connectDesktopWelcome(
   }
   return {
     account,
+    mobilework,
     read,
     async analyticsEnabled() {
       const enabled = await invoke({ namespace: 'productAnalytics', method: 'enabled', args: {} }, AbortSignal.timeout(1000))

@@ -42,6 +42,7 @@ export const en = {
   simAntLabel: 'Verification token', simDogLabel: 'Verification trace (JSON)',
   simWaiting: 'Confirm the push on your phone to finish signing in.',
   simError: 'SIM sign-in failed. Check your number and try again.',
+  simBalance: 'Balance', refreshBalance: 'Refresh balance', simUsageUnavailable: 'Could not open the usage page. Please try again.',
 } as const
 /** Account locale keys. */
 export type AccountKey = keyof typeof en
@@ -85,6 +86,7 @@ export const zh: Record<AccountKey, string> = {
   simSignedInAs: '已登录：{name}', simSignedInPhone: '手机号：{phone}', simSignedInOrg: '组织：{org}', simLoggedIn: '已登录',
   simAntLabel: '验证令牌', simDogLabel: '验证轨迹（JSON）',
   simWaiting: '请在手机上确认推送以完成登录。', simError: 'SIM 登录失败，请检查手机号后重试。',
+  simBalance: '余额', refreshBalance: '刷新余额', simUsageUnavailable: '无法打开用量页，请重试。',
 }
 
 /** Japanese copy, checked against the English keys. */
@@ -153,6 +155,7 @@ export const ja = {
   'simAntLabel': '認証トークン', 'simDogLabel': '認証トレース（JSON）',
   'simWaiting': 'ログインを完了するには、スマートフォンで確認してください。',
   'simError': 'SIM ログインに失敗しました。番号を確認して再試行してください。',
+  'simBalance': '残高', 'refreshBalance': '残高を更新', 'simUsageUnavailable': '利用状況ページを開けませんでした。もう一度お試しください。',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -196,6 +199,7 @@ export const es = {
   simAntLabel: 'Token de verificación', simDogLabel: 'Trazas de verificación (JSON)',
   simWaiting: 'Confirma la notificación en tu teléfono para terminar de iniciar sesión.',
   simError: 'Error al iniciar sesión con SIM. Comprueba el número e inténtalo de nuevo.',
+  simBalance: 'Saldo', refreshBalance: 'Actualizar saldo', simUsageUnavailable: 'No se pudo abrir la página de uso. Inténtalo de nuevo.',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -239,6 +243,7 @@ export const fr = {
   simAntLabel: 'Jeton de vérification', simDogLabel: 'Traçage de vérification (JSON)',
   simWaiting: 'Confirmez la notification sur votre téléphone pour terminer la connexion.',
   simError: 'Échec de la connexion SIM. Vérifiez le numéro et réessayez.',
+  simBalance: 'Solde', refreshBalance: 'Actualiser le solde', simUsageUnavailable: "Impossible d'ouvrir la page d'utilisation. Veuillez réessayer.",
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -282,6 +287,7 @@ export const de = {
   simAntLabel: 'Bestätigungstoken', simDogLabel: 'Bestätigungsablauf (JSON)',
   simWaiting: 'Bestätigen Sie die Push-Nachricht auf Ihrem Telefon, um die Anmeldung abzuschließen.',
   simError: 'SIM-Anmeldung fehlgeschlagen. Prüfen Sie die Nummer und versuchen Sie es erneut.',
+  simBalance: 'Guthaben', refreshBalance: 'Guthaben aktualisieren', simUsageUnavailable: 'Die Nutzungsseite konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -325,6 +331,7 @@ export const ru = {
   simAntLabel: 'Токен проверки', simDogLabel: 'Трассировка проверки (JSON)',
   simWaiting: 'Подтвердите push-уведомление на телефоне, чтобы завершить вход.',
   simError: 'Не удалось войти по SIM. Проверьте номер и попробуйте снова.',
+  simBalance: 'Баланс', refreshBalance: 'Обновить баланс', simUsageUnavailable: 'Не удалось открыть страницу использования. Попробуйте еще раз.',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -368,4 +375,5 @@ export const pt = {
   simAntLabel: 'Token de verificação', simDogLabel: 'Registo de verificação (JSON)',
   simWaiting: 'Confirme a notificação no seu telemóvel para concluir a sessão.',
   simError: 'Falha ao iniciar sessão com SIM. Verifique o número e tente novamente.',
+  simBalance: 'Saldo', refreshBalance: 'Atualizar saldo', simUsageUnavailable: 'Não foi possível abrir a página de utilização. Tente novamente.',
 } satisfies Record<keyof typeof en, string>

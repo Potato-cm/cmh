@@ -77,3 +77,16 @@ export type PushOutcome =
 export type PollOutcome =
   | { readonly kind: 'token'; readonly data: SimTokenData }
   | { readonly kind: 'error'; readonly message: string }
+
+/** Session liveness outcome; unknown deliberately preserves the local credential. */
+export type SimProbeStatus = 'active' | 'expired' | 'unknown'
+
+/** Client-safe balance result; failures keep the token in the Host. */
+export type SimBalanceResult =
+  | { readonly ok: true; readonly balance: number | null }
+  | { readonly ok: false; readonly error: string }
+
+/** Client-safe usage-page URL result. */
+export type SimUsageUrlResult =
+  | { readonly ok: true; readonly url: string }
+  | { readonly ok: false; readonly error: string }

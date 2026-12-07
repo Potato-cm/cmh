@@ -23,9 +23,15 @@
 /agent-note-mobilework-sim-account-sign-in/proposal/dsh-package-changes:
   en: baed433a2a5f989e
   zh: 8bde5210b24a38a0
+/agent-note-mobilework-sim-account-sign-in/proposal/desktop-welcome-sign-in:
+  en: bce12f40b78deebf
+  zh: d80fad7c649f2507
 /agent-note-mobilework-sim-account-sign-in/proposal/authorization-flow-in-dsh:
   en: d8ce7cbb85c30067
   zh: 8ddd650643ec2a46
+/agent-note-mobilework-sim-account-sign-in/proposal/account-lifecycle-and-balance:
+  en: 5a7fb7b217eb53f7
+  zh: a11cbfdc185ed373
 /agent-note-mobilework-sim-account-sign-in/proposal/deferred-model-integration:
   en: 5d0567e0aad4cf0c
   zh: 959b9753ae8f06f2
@@ -42,8 +48,8 @@
   en: f494c9f7d76418d9
   zh: 2ecb95825fb66c85
 /agent-note-mobilework-sim-account-sign-in/acceptance-criteria:
-  en: b72fe196abc8442c
-  zh: 3e5cdd06f09a4fe8
+  en: 33b37a8fb5a2850b
+  zh: dc82e00ccdd49aa0
 /agent-note-mobilework-sim-account-sign-in/risks:
-  en: d30bdbca17fed1fe
-  zh: f0b68e42f16be137
+  en: 30dbb7c7e98b0259
+  zh: 15e35b72fe10a664

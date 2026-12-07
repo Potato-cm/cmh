@@ -9,7 +9,10 @@ import { LocalCredentialProvider } from '@deepseek-ai/dsh-credentials-local'
 import { credentialKey, type CredentialRecord } from '@deepseek-ai/dsh-credentials'
 import { MobileworkAccount, type ResolvedConfig } from '../src/index.ts'
 import { headlessInteraction } from '../src/interaction.ts'
-import { finishLogin, maskPhone, pollResult, SimProtocolError, triggerPush, validateBaseUrl } from '../src/protocol.ts'
+import {
+  finishLogin, getRemainTokenCount, getUsagePageUrl, maskPhone, pollResult, probeSession,
+  remoteLogout, SimProtocolError, triggerPush, validateBaseUrl,
+} from '../src/protocol.ts'
 
 const KEY = credentialKey('mobilework-account', 'default')
 const sliderCaptcha = {
@@ -26,7 +29,9 @@ function config(overrides: Partial<ResolvedConfig> = {}): ResolvedConfig {
   return {
     baseUrl: 'https://mw.example/rbac/api', clientId: 'client', clientType: 'MOBILEWORK',
     clientVersion: '1.0', pollIntervalMs: 1_000, waitTimeoutMs: 3_000,
-    requestTimeoutMs: 1_000, packageLegitimacyEnforce: false, ...overrides,
+    requestTimeoutMs: 1_000, packageLegitimacyEnforce: false,
+    oidcClientId: '', usageRedirectUri: '', sessionProbeIntervalMs: 60_000,
+    sessionProbeTimeoutMs: 1_000, logoutTimeoutMs: 1_000, balanceTimeoutMs: 1_000, ...overrides,
   }
 }
 
@@ -336,4 +341,52 @@ it('rejects a flow without an attempt and invalid stored state', async () => {
   await ctx.credentials.modifyRecord(KEY, () => Promise.resolve({ kind: 'grant', payload: { version: 2, token: 'bad' } }))
   await expect(account.getState()).rejects.toThrow()
   await expect((await fixture()).account.signOut()).resolves.toMatchObject({ status: 'signed-out' })
+})
+
+it('probes session liveness and clears only explicitly expired grants', async () => {
+  const signal = AbortSignal.any([])
+  mockFetch(() => envelope(200, null))
+  expect(await probeSession(config(), 'token', signal)).toBe('active')
+  mockFetch(() => new Response('', { status: 401 }))
+  expect(await probeSession(config(), 'token', signal)).toBe('expired')
+  mockFetch(() => new Response('', { status: 503 }))
+  expect(await probeSession(config(), 'token', signal)).toBe('unknown')
+
+  mockFetch(url => url.endsWith('/gm/client/ping') ? new Response('', { status: 401 }) : envelope(200, null))
+  const stored = await fixture({}, { kind: 'grant', payload: { version: 1, token: 'token', issuer: 'https://mw.example/rbac/api' } })
+  expect(await stored.account.probeSession()).toBe('expired')
+  expect(await stored.ctx.credentials.readRecord(KEY)).toBeUndefined()
+})
+
+it('calls remote logout best-effort and always clears the local grant', async () => {
+  const logout = vi.fn(() => new Response('', { status: 503 }))
+  mockFetch(url => url.includes('/gm/user/logout') ? logout() : envelope(200, null))
+  await expect(remoteLogout(config(), 'token', AbortSignal.any([]))).resolves.toBeUndefined()
+  expect(logout).toHaveBeenCalledOnce()
+  const stored = await fixture({}, { kind: 'grant', payload: { version: 1, token: 'token', issuer: 'https://mw.example/rbac/api' } })
+  expect((await stored.account.signOut()).status).toBe('signed-out')
+  expect(await stored.ctx.credentials.readRecord(KEY)).toBeUndefined()
+})
+
+it('parses balance values and builds the authenticated usage page URL', async () => {
+  const signal = AbortSignal.any([])
+  mockFetch(url => url.endsWith('getRemainTokenCount') ? envelope(200, 14529548691) : envelope(200, null))
+  expect(await getRemainTokenCount(config(), 'token', signal)).toEqual({ ok: true, balance: 14529548691 })
+  mockFetch(url => url.endsWith('getRemainTokenCount') ? envelope(200, '12.5') : envelope(200, null))
+  expect(await getRemainTokenCount(config(), 'token', signal)).toEqual({ ok: true, balance: 12.5 })
+  mockFetch(url => url.endsWith('getRemainTokenCount') ? envelope(500, null) : envelope(200, null))
+  expect(await getRemainTokenCount(config(), 'token', signal)).toEqual({ ok: false, error: 'balance request failed' })
+
+  mockFetch(url => url.endsWith('/gm/oauth/code')
+    ? envelope(200, { state: 's', code: 'c', grant_type: 'authorization_code' })
+    : envelope(200, null))
+  const result = await getUsagePageUrl(config({ oidcClientId: 'oidc' }), 'token', signal)
+  expect(result.ok).toBe(true)
+  if (!result.ok) return
+  const url = new URL(result.url)
+  expect(`${url.origin}${url.pathname}`).toBe('https://mw.example/mw2yunxi/bbsweb/')
+  expect(url.hash.startsWith('#/agentCenter/myUsage?')).toBe(true)
+  const query = new URLSearchParams(url.hash.slice(url.hash.indexOf('?') + 1))
+  expect(query.get('platform')).toBe('mobilework')
+  expect(query.get('code')).toBe('c')
 })

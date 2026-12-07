@@ -235,7 +235,7 @@ it('starts phone verification on slider release, counts down on the button, and 
       attempt: { id: 'sim-attempt', phase: 'waiting-confirmation', phone: '150***9523' },
     }
     const start = vi.fn().mockResolvedValueOnce(slider).mockResolvedValueOnce(waiting).mockResolvedValueOnce(waiting)
-    const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => slider), signOut: vi.fn(async () => undefined) } }
+    const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => slider), signOut: vi.fn(async () => undefined), getRemainTokenCount: vi.fn(async () => ({ ok: true as const, balance: 0 })), getUsagePageUrl: vi.fn(async () => ({ ok: true as const, url: 'https://example.test/usage' })) } }
     render(<SignInDialog {...props} />)
     fireEvent.change(screen.getByLabelText(en.simPhoneLabel), { target: { value: '15005059523' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.simSignIn })) })
@@ -271,7 +271,7 @@ it('shows the signed-in identity instead of closing the dialog', async () => {
     user: { realName: '黄臻卿', userName: 'huang', phoneNumber: '150***9523', orgName: 'Org' },
   }
   const start = vi.fn().mockResolvedValueOnce(signedIn)
-  const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => signedIn), signOut: vi.fn(async () => undefined) } }
+  const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => signedIn), signOut: vi.fn(async () => undefined), getRemainTokenCount: vi.fn(async () => ({ ok: true as const, balance: 0 })), getUsagePageUrl: vi.fn(async () => ({ ok: true as const, url: 'https://example.test/usage' })) } }
   render(<SignInDialog {...props} />)
   fireEvent.change(screen.getByLabelText(en.simPhoneLabel), { target: { value: '15005059523' } })
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.simSignIn })) })
@@ -285,7 +285,7 @@ it('shows the sanitized backend reason when a SIM attempt fails', async () => {
     attempt: { id: 'sim-attempt', phase: 'failed', phone: '150***9523', errorCode: 'rejected', errorMessage: '版本不在可用列表' },
   }
   const start = vi.fn().mockResolvedValueOnce(failed)
-  const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => failed), signOut: vi.fn(async () => undefined) } }
+  const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => failed), signOut: vi.fn(async () => undefined), getRemainTokenCount: vi.fn(async () => ({ ok: true as const, balance: 0 })), getUsagePageUrl: vi.fn(async () => ({ ok: true as const, url: 'https://example.test/usage' })) } }
   render(<SignInDialog {...props} />)
   fireEvent.change(screen.getByLabelText(en.simPhoneLabel), { target: { value: '15005059523' } })
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.simSignIn })) })
