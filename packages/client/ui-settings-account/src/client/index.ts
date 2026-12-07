@@ -72,6 +72,14 @@ export function apply(ctx: Context): void {
   ctx.effect(() => () => { browser.dispose() }, 'account: pending browser window')
   const listeners = new Set<() => void>()
   const publish = (value: AccountSnapshot) => { snapshot = value; for (const listener of listeners) listener() }
+  ctx.effect(() => {
+    let disposed = false
+    void ctx.remote.mobilework.getState().then(result => {
+      if (disposed || !result.ok || result.value.user === undefined) return
+      publish({ ...snapshot, mobileworkUser: result.value.user })
+    }).catch(() => undefined)
+    return () => { disposed = true }
+  }, 'account: restore MobileWork identity')
   const avatar = new AccountAvatarLoader((value) => { publish({ ...snapshot, avatar: value }) })
   ctx.effect(() => () => { avatar.dispose() }, 'account: profile picture lifetime')
   /** @param locale - requested language. @returns client metadata with the current timezone. */
@@ -129,7 +137,7 @@ export function apply(ctx: Context): void {
       avatar.reset()
       browser.dispose()
       const { loginFailed: _loginFailed, ...current } = snapshot
-      publish({ ...current, view: undefined, details: undefined, avatar: undefined, failed: false, loginVisible: false })
+      publish({ ...current, view: undefined, details: undefined, avatar: undefined, failed: false, loginVisible: false, mobileworkUser: undefined })
       ctx.emit('account-ui/change', snapshot, true)
       return stream.dispose()
     }
@@ -232,12 +240,21 @@ export function apply(ctx: Context): void {
       async start(phone, challenge) {
         const result = await ctx.remote.mobilework.startSimSignIn(phone, challenge)
         if (!result.ok) throw result.error
+        if (result.value.status === 'credential-stored') {
+          publish({ ...snapshot, mobileworkUser: result.value.user })
+        }
         return result.value
       },
       async cancel() {
         const result = await ctx.remote.mobilework.cancelSimSignIn()
         if (!result.ok) throw result.error
         return result.value
+      },
+      async signOut() {
+        const result = await ctx.remote.mobilework.signOut()
+        if (!result.ok) throw result.error
+        publish({ ...snapshot, mobileworkUser: undefined, loginVisible: false })
+        return undefined
       },
     } satisfies SimSignInOperations,
     setOnboarding(active) { publish({ ...snapshot, onboarding: active }) },

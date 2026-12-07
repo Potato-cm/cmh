@@ -45,5 +45,5 @@ SIM 协议是服务端推送加手机确认，并不读取本机 UICC。grant �
 ## 已知限制与后续工作
 
 - 天爱滑块由账号设置页渲染；本服务接收该组件生成的序列化 `ant`/`dog` 轨迹。
-- 启用 `packageLegitimacyEnforce` 时安装包合法性校验采用 fail-closed；后端必须接受本非 MobileWork 客户端配置后的 `clientVersion`。
+- 启用 `packageLegitimacyEnforce` 时，安装包合法性校验仅在明确拒绝时 fail-closed；后端返回 `5xx` 视为校验服务不可用，记录告警但不阻断登录。
 - 模型网关集成留给单独的 moma LLM 方案。

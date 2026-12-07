@@ -197,16 +197,13 @@ function openPanel() {
 }
 
 describe('SettingsRoot trigger', () => {
-  it('shows installation instead of expected backend reconnection and restores connection feedback after failure', () => {
-    const presentation = { phase: 'installing' as const, version: '1.0.1' }
+  it('never shows the reconnect pill', () => {
     const f = mount({ dictionary: zh, connectionState: 'connecting',
-      desktopUpdate: { failed: false, opening: false, presentation } })
-    expect(screen.getByRole('button', { name: '正在准备重启…' })).toBeTruthy()
+      desktopUpdate: { failed: false, opening: false } })
     expect(screen.queryByText('重新连接中')).toBeNull()
     f.setDesktopUpdate({ failed: false, opening: false,
-      presentation: { phase: 'error', version: presentation.version, failure: 'install' } })
-    expect(screen.queryByRole('button', { name: '重试更新' })).toBeNull()
-    expect(screen.getByText('重新连接中')).toBeTruthy()
+      presentation: { phase: 'error', version: '1.0.1', failure: 'install' } })
+    expect(screen.queryByText('重新连接中')).toBeNull()
   })
   it.each([
     { column: 'expanded English', wide: true, dictionary: en, name: 'Settings' },
@@ -227,78 +224,6 @@ describe('SettingsRoot trigger', () => {
     expect(screen.getByRole('button', { name, expanded: true })).toBeTruthy()
   })
 
-  it('shows outage, retry progress, and a two-second recovery confirmation', () => {
-    vi.useFakeTimers()
-    const mounted = mount()
-    expect(screen.queryByRole('button', { name: 'Disconnected, reconnect now' })).toBeNull()
-
-    mounted.setConnectionState('disconnected')
-    const indicator = screen.getByRole('button', { name: 'Disconnected, reconnect now' })
-    expect(indicator.textContent).toContain('Disconnected')
-    expect(indicator.hasAttribute('title')).toBe(false)
-    expect(indicator.querySelector('svg')).toBeTruthy()
-    fireEvent.click(indicator)
-    expect(mounted.reconnect).toHaveBeenCalledOnce()
-
-    mounted.setConnectionState('connecting')
-    expect(screen.getByRole('button', { name: 'Reconnecting, reconnect now' }).textContent)
-      .toContain('Reconnecting...')
-
-    // An attempt that resolves instantly still shows the connecting pill for
-    // its 800ms minimum before the confirmation replaces it.
-    mounted.setConnectionState('connected')
-    expect(screen.queryByRole('status')).toBeNull()
-    act(() => { vi.advanceTimersByTime(800) })
-    expect(screen.getByRole('status', { name: 'Connected' })).toBeTruthy()
-    // The confirmation window is measured from visibility, not the transition.
-    act(() => { vi.advanceTimersByTime(1_999) })
-    expect(screen.getByRole('status', { name: 'Connected' })).toBeTruthy()
-    // The confirmation window closes at 2s, then the pill fades for 150ms.
-    act(() => { vi.advanceTimersByTime(1) })
-    act(() => { vi.advanceTimersByTime(150) })
-    expect(screen.queryByRole('status')).toBeNull()
-  })
-
-  it('keeps the attempt label steady through the hold and confirms for the full window', () => {
-    vi.useFakeTimers()
-    const mounted = mount({ dictionary: zh })
-    mounted.setConnectionState('connecting')
-    const attempt = screen.getByRole('button', { name: '连接中断，正在重试，点击立即重连' })
-    expect(attempt.textContent).toContain('重新连接中')
-    fireEvent.click(attempt)
-    expect(mounted.reconnect).toHaveBeenCalledOnce()
-    expect(attempt.textContent).toContain('重新连接中')
-    // An attempt that resolves mid-hold keeps its label until the hold ends.
-    act(() => { vi.advanceTimersByTime(100) })
-    mounted.setConnectionState('connected')
-    expect(screen.getByRole('button', { name: '连接中断，正在重试，点击立即重连' }).textContent)
-      .toContain('重新连接中')
-    act(() => { vi.advanceTimersByTime(700) })
-    expect(screen.getByRole('status', { name: '连接成功' })).toBeTruthy()
-    // The full two-second confirmation follows the delayed appearance.
-    act(() => { vi.advanceTimersByTime(1_999) })
-    expect(screen.getByRole('status', { name: '连接成功' })).toBeTruthy()
-    act(() => { vi.advanceTimersByTime(1) })
-    act(() => { vi.advanceTimersByTime(150) })
-    expect(screen.queryByRole('status')).toBeNull()
-  })
-
-  it('skips the hold when the attempt already stayed visible long enough', () => {
-    vi.useFakeTimers()
-    const mounted = mount()
-    mounted.setConnectionState('connecting')
-    act(() => { vi.advanceTimersByTime(800) })
-    mounted.setConnectionState('connected')
-    expect(screen.getByRole('status', { name: 'Connected' })).toBeTruthy()
-    act(() => { vi.advanceTimersByTime(2_000) })
-    act(() => { vi.advanceTimersByTime(150) })
-    expect(screen.queryByRole('status')).toBeNull()
-  })
-
-  it('keeps the reconnect indicator out of the collapsed rail', () => {
-    mount({ wide: false, connectionState: 'disconnected' })
-    expect(screen.queryByRole('button', { name: 'Disconnected, reconnect now' })).toBeNull()
-  })
 })
 
 describe('SettingsPanel chrome seats', () => {

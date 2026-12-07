@@ -18,10 +18,10 @@ dsh must satisfy the following backend contract, extracted from MobileWork 2026.
 
 | Step | Contract | dsh obligation |
 |---|---|---|
-| Push | `POST {base}/www/auth/login/sim` with `{ cat: phone, ant?, dog? }`, `X-MW-Version` | `302` returns a one-time `state` and starts polling; `4006` returns `{ id, captcha }` for the slider; other codes terminate with the backend message |
+| Push | `POST {base}/www/auth/login/sim` with `{ cat: phone, ant?, dog? }`, `X-MW-Version` | `302` returns a one-time `state` and starts polling; `4006` returns `{ id, captcha: { type, backgroundImage, templateImage, ... } }` for the slider; response bodies may exceed 64 KB, so the parser allows 256 KB; other codes terminate with the backend message |
 | Poll | `POST {base}/www/auth/login/sim/result` with `{ phoneNumber, captcha: 'LOGIN', clientId, clientType, state }` | Every 2s until 57s; `302` keeps waiting, `200` returns `{ token, tokenHead, user }`, other codes terminate, transient errors keep waiting |
-| Token | `token` already includes `Bearer `; `tokenHead` is only `Bearer ` | Strip the prefix before storing; never concatenate `tokenHead` |
-| Finish | `GET {base}/gm/user/mw/info`, `POST {base}/gm/user/mw/info`, `POST {base}/ota/management/api/v1/webversion/available` | Plaintext profile and legitimacy check block sign-in; encrypted profile is best-effort; `/gm/client/ping` is only a heartbeat |
+| Token | `token` may be `Bearer <token>` or a raw token; `tokenHead` may carry `Bearer ` | Trim the value, strip a case-insensitive `Bearer ` prefix for storage, and retain the raw value and head for Authorization candidates; never concatenate `tokenHead` into the stored token |
+| Finish | `GET {base}/gm/user/mw/info`, `POST {base}/gm/user/mw/info`, `POST {base}/ota/management/api/v1/webversion/available` | Plaintext profile requires Authorization and blocks sign-in; encrypted profile is best-effort; the legitimacy check reuses the accepted Authorization, accepts `0` or `200`, skips beta users, treats `5xx` as an outage, and fails closed only on explicit rejection; `/gm/client/ping` is only a heartbeat |
 | Token verification | `{gatewayOrigin}/llm/v1/chat/completions` | Not implemented here. The committed token may be used later as login-success verification in the separate moma LLM plan |
 
 No MobileWork source is copied into dsh; dsh implements this contract against its own seams.
@@ -56,8 +56,9 @@ sequenceDiagram
     alt slider required
         B-->>H: 4006 {id, captcha}
         H-->>C: slider challenge
-        U->>C: Solve slider
+        U->>C: Release slider
         C->>H: startSimSignIn(phone, ant, dog)
+        Note over C: Login button counts down 60s; a later click retries manually
         H->>B: POST /www/auth/login/sim {cat, ant, dog}
         B-->>H: 302 state
     else push accepted
@@ -89,6 +90,7 @@ sequenceDiagram
         H->>K: session.commit grant v1
         A-->>H: settled authorized
         H-->>C: getState succeeded
+        C->>C: Publish mobileworkUser and close the dialog
         Note over C,K: grant committed, token consumption deferred
     end
 ```
@@ -99,7 +101,7 @@ sequenceDiagram
 |---|---|---|
 | New service | `packages/account/mobilework-account/package.json`, `tsconfig.json`, `src/config.ts`, `src/types.ts`, `src/protocol.ts`, `src/index.ts` | Owns the SIM protocol, grant payload, and Remote state |
 | Default composition | `packages/bundle/base/cordis.patch.yml`, `packages/bundle/base/package.json` | Mount the service so all shipped profiles get SIM |
-| Settings UI | `packages/client/ui-settings-account/src/client/index.ts`, `SignInDialog.tsx`, `SignInDialog.module.css`, `locales.ts`, `locales/onboarding.ts`, `AccountSection.tsx`, `AccountMenu.tsx`, `AccountOnboarding.tsx` | Add the default SIM tab, phone input, slider challenge, wait and cancel states |
+| Settings UI | `packages/client/ui-settings-account/src/client/index.ts`, `SignInDialog.tsx`, `SimSlider.tsx`, `SignInDialog.module.css`, `AccountAvatar.tsx`, `AccountMenu.tsx`, `AccountSection.tsx`, `locales.ts`, `locales/onboarding.ts`, `AccountOnboarding.tsx` | Add the SIM dialog, phone input, visible Tianai slider, countdown button, red rejection banner, sidebar identity, and startup restore; remove the DeepSeek account button from the SIM dialog |
 | Paths and docs | `tsconfig.base.json`, `docs/capability-seams.md`, subsystem pages, package READMEs, upgrade guide | Regenerate paths, document the new seam and the default-composition change |
 
 The new service uses the Service class default export contract. Run `pnpm run gen-tsconfig-paths` after adding it. `llm-mobilework-account`, changes to `deepseek-auth`, closed-union consumer updates, and model catalog work are not part of this change; they belong to the separate moma LLM plan.
@@ -108,7 +110,7 @@ The new service uses the Service class default export contract. Run `pnpm run ge
 
 `mobilework-account` registers `ctx.authorization.registerFlow` with key `credentialKey('mobilework-account', 'default')` and a single `sim` method. `ctx.authorization.begin()` therefore selects SIM without an explicit method, and the primary UI action passes `method: 'sim'` explicitly. The browser tab starts the existing DeepSeek account flow under its own key; it is not a method of the MobileWork flow. The flow's `run(session)` starts the push, publishes phase changes through the service state for the slider challenge, waits on `AbortSignal.any([session.signal, deadline.signal])`, and calls `session.commit()` with a v1 grant only after profile and legitimacy checks pass. There is no module-level singleton for the active poll; the service owns at most one in-flight attempt per credential key, and cancellation is observable through `session.signal` and `ctx.authorization.cancel(key)`.
 
-The grant payload is `{ version: 1, token, issuer, user? }` with its own zod schema. It must not be written to `deepseek-account-platform/default`, whose schema and issuer rules would reject or delete it. Logs include a masked phone number and state length only; tokens, full phone numbers, and slider answers never enter logs or Remote views.
+The grant payload is `{ version: 1, token, issuer, user? }` with its own zod schema. It must not be written to `deepseek-account-platform/default`, whose schema and issuer rules would reject or delete it. At finish time the service tries `Bearer <normalized>`, the raw token value, and `<tokenHead> <normalized>` against plaintext userinfo, then reuses the accepted Authorization header for the encrypted profile POST and the legitimacy check. Logs include a masked phone number, state length, accepted header candidate index, and legitimacy warning code only; tokens, full phone numbers, and slider answers never enter logs or Remote views.
 
 ### Deferred model integration
 
@@ -116,7 +118,11 @@ This change does not modify `DeepSeekAuthKind`, `deepseek-auth`, web search or s
 
 ### Default login UI in dsh
 
-The Host service exposes Remote methods `startSimSignIn`, `cancelSimSignIn`, `getState`, and `signOut` under its own namespace; the client reads the latest attempt from `getState()` on each call. `startSimSignIn` submits the phone, returns a slider challenge on the first call, accepts `ant`/`dogJson` on the retry, and polls until a terminal result. `SignInDialog.tsx` shows SIM by default with a phone input, slider handling, and waiting/cancel states; the DeepSeek browser tab remains reachable for DeepSeek-only routes. Cross-plugin `accountSignIn.open()` also opens on SIM. The view uses the service's `MobileworkView` projection, and new copy enters all eight dictionaries in `src/client/locales.ts` with paired README metadata.
+The Host service exposes Remote methods `startSimSignIn`, `cancelSimSignIn`, `getState`, and `signOut` under its own namespace; the client reads the latest attempt from `getState()` on each call. `startSimSignIn` submits the phone, returns a slider challenge on the first call, accepts `ant`/`dogJson` on the retry, and polls until a terminal result. Cross-plugin `accountSignIn.open()` also opens on SIM. The view uses the service's `MobileworkView` projection, and new copy enters all eight dictionaries in `src/client/locales.ts` with paired README metadata.
+
+The SIM dialog is the only sign-in surface in the settings dialog: it has no DeepSeek account button and its primary action is "登录". Phone entry starts a push. When the backend returns `4006`, `SimSlider.tsx` renders the background and template images with a separate track below them; releasing the pointer computes the `ant` id and `dog` trace and immediately calls `startSimSignIn` with that challenge. The phone verification starts at once, and the primary button becomes a 60-second countdown. When the countdown ends the button returns to an enabled "登录" and waits for a manual click; no automatic retry occurs. A backend rejection is shown as a red banner with the sanitized backend message.
+
+A successful sign-in closes the dialog and returns to the main page. The client publishes the returned `MobileworkView.user` into `AccountSnapshot.mobileworkUser`; the sidebar "更多" entry shows `realName` or `userName` and an avatar containing the first character of that name. The dialog itself no longer renders a success panel. On startup the client calls `mobilework.getState()` and restores `mobileworkUser` from the stored Host grant, so a browser refresh keeps the visible login state. `signOut()` clears the snapshot and the Host grant. The settings sidebar no longer renders the remote `ConnectionIndicator` "reconnecting" pill.
 
 ### Composition and configuration in dsh
 
@@ -124,7 +130,7 @@ The service plugin mounts in `packages/bundle/base/cordis.patch.yml`, and its ba
 
 ### Session and verification in dsh
 
-A login method alone does not add a model-visible input, so `SESSION_FORMAT_VERSION` stays unchanged. Tests cover push codes, poll terminal and transient states, timeout and cancellation, token normalization, fail-closed finish, grant rejection, and the default method/tab. Each new product-visible plugin gets a REAL-composition test; a shipped-profile test asserts SIM is mounted by default, and the UI adds English and Chinese component snapshots. Verifying the token against moma LLM is a separate plan and is not tested here.
+A login method alone does not add a model-visible input, so `SESSION_FORMAT_VERSION` stays unchanged. Tests cover push codes, object-shaped `4006` captcha parsing, token normalization and Authorization candidates, legitimacy `0`/`200`/`5xx`/explicit-rejection and beta skip cases, poll terminal and transient states, timeout and cancellation, grant rejection, and the default method/tab. Client tests cover slider pointer drag and trace generation, release-to-verify, 60-second button countdown with manual retry, red rejection banner, dialog close on success, sidebar name/initial, and startup identity restore. Each new product-visible plugin gets a REAL-composition test; a shipped-profile test asserts SIM is mounted by default, and the UI adds English and Chinese component snapshots. Verifying the token against moma LLM is a separate plan and is not tested here.
 
 ## Alternatives considered
 
@@ -149,11 +155,14 @@ A login method alone does not add a model-visible input, so `SESSION_FORMAT_VERS
 - No changes are made to `DeepSeekAuthKind`, `deepseek-auth`, web or speech consumers, or LLM provider packages; DeepSeek browser sign-in remains available as a fallback.
 - Logs and Remote views contain no full phone number, slider answer, or token; failed profile or legitimacy checks block sign-in.
 - The settings UI keeps all eight locales in sync and passes `verify-client-ui-i18n` and translation pairing.
+- Slider release starts phone verification immediately; the login button shows a 60-second countdown and waits for a manual click after it ends; no DeepSeek account button appears in the SIM dialog.
+- A successful sign-in closes the dialog, shows the login name and first-character avatar under "更多", and remains visible after a browser refresh through `mobilework.getState()`; `signOut()` clears both the snapshot and the Host grant.
+- The legitimacy check reuses the accepted Authorization header and allows backend `5xx` as an outage while still failing closed on explicit rejection; the settings sidebar does not render the reconnect indicator.
 
 ## Risks
 
 Making the MobileWork service part of the base bundle changes every shipped profile and puts SIM first for new users. Existing DeepSeek users need a visible browser fallback and an upgrade guide; treating the default as exclusive would strand users whose work depends on DeepSeek-only routes.
 
-The Tianai slider renderer is implemented in the account settings UI, so the `4006` branch no longer depends on an external captcha provider; its drag trace must continue to match the backend's expected `dog` shape. The installation legitimacy endpoint is tied to a MobileWork client version, and dsh is not a MobileWork installer, so fail-closed may reject every dsh client unless the backend accepts `clientVersion` or the check is explicitly disabled with a documented configuration decision.
+The Tianai slider renderer is implemented in the account settings UI, so the `4006` branch no longer depends on an external captcha provider; its drag trace must continue to match the backend's expected `dog` shape. The installation legitimacy endpoint is tied to a MobileWork client version and requires the accepted Authorization header; dsh is not a MobileWork installer, so explicit rejection still blocks sign-in, while a `5xx` response is logged and allowed as a backend outage. This keeps a backend fault from stranding a client whose token and profile already passed, but it also means a temporary 5xx does not prove installation legitimacy.
 
 The committed token has no runtime consumer until the moma LLM plan lands, so this change establishes identity but cannot exercise the end-to-end product value. Verification must rely on the grant and the deferred token check, and the later plan must define the kind, headers, and model route before the token is used in production.

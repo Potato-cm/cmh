@@ -8,4 +8,6 @@ export interface SimSignInOperations {
   start(phone: string, challenge?: SimSignInChallenge | undefined): Promise<MobileworkView>
   /** @returns client-safe state after cancelling the active attempt. */
   cancel(): Promise<MobileworkView>
+  /** @returns after removing the stored MobileWork grant. */
+  signOut(): Promise<void>
 }

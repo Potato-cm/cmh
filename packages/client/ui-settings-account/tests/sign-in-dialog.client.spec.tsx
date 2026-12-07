@@ -214,36 +214,69 @@ it('does not reuse network advice for a subsequent start failure', async () => {
   expect(screen.queryByText(en.noResponse)).toBeNull()
 })
 
-it('submits the slider trace as soon as the handle is released', async () => {
-  const slider: MobileworkView = {
-    status: 'signed-out',
-    attempt: {
-      id: 'sim-attempt', phase: 'slider-required', phone: '150***9523',
-      slider: {
-        id: 'slide-1',
-        captcha: {
-          type: 'SLIDER', backgroundImage: 'data:image/jpeg;base64,bg', templateImage: 'data:image/png;base64,tpl',
-          backgroundImageWidth: 600, backgroundImageHeight: 360, templateImageWidth: 110, templateImageHeight: 360,
+it('starts phone verification on slider release, counts down on the button, and waits for a new click', async () => {
+  vi.useFakeTimers()
+  try {
+    const slider: MobileworkView = {
+      status: 'signed-out',
+      attempt: {
+        id: 'sim-attempt', phase: 'slider-required', phone: '150***9523',
+        slider: {
+          id: 'slide-1',
+          captcha: {
+            type: 'SLIDER', backgroundImage: 'data:image/jpeg;base64,bg', templateImage: 'data:image/png;base64,tpl',
+            backgroundImageWidth: 600, backgroundImageHeight: 360, templateImageWidth: 110, templateImageHeight: 360,
+          },
         },
       },
-    },
+    }
+    const waiting: MobileworkView = {
+      status: 'signed-out',
+      attempt: { id: 'sim-attempt', phase: 'waiting-confirmation', phone: '150***9523' },
+    }
+    const start = vi.fn().mockResolvedValueOnce(slider).mockResolvedValueOnce(waiting).mockResolvedValueOnce(waiting)
+    const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => slider), signOut: vi.fn(async () => undefined) } }
+    render(<SignInDialog {...props} />)
+    fireEvent.change(screen.getByLabelText(en.simPhoneLabel), { target: { value: '15005059523' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.simSignIn })) })
+    const handle = screen.getByRole('slider')
+    handle.getBoundingClientRect = () => ({ left: 0, width: 300, right: 300, top: 0, bottom: 40, height: 40, x: 0, y: 0, toJSON: () => ({}) })
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 0 })
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 150 })
+    await act(async () => { fireEvent.pointerUp(handle, { pointerId: 1, clientX: 150 }) })
+    expect(start).toHaveBeenCalledTimes(2)
+    expect(start.mock.calls[1]?.[1]).toMatchObject({ ant: 'slide-1' })
+    expect(screen.getByLabelText(en.simPhoneLabel)).toBeTruthy()
+    expect(screen.queryByRole('slider')).toBeNull()
+    expect(screen.getByRole('button', { name: '01:00' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.queryByRole('button', { name: en.simUseBrowser })).toBeNull()
+    act(() => { vi.advanceTimersByTime(1_000) })
+    expect(screen.getByRole('button', { name: '00:59' })).toBeTruthy()
+    act(() => { vi.advanceTimersByTime(60_000 - 1_000) })
+    await act(async () => {})
+    expect(start).toHaveBeenCalledTimes(2)
+    const retryButton = screen.getByRole('button', { name: en.simSignIn })
+    expect(retryButton.hasAttribute('disabled')).toBe(false)
+    await act(async () => { fireEvent.click(retryButton) })
+    expect(start).toHaveBeenCalledTimes(3)
+  } finally {
+    vi.useRealTimers()
   }
-  const waiting: MobileworkView = {
-    status: 'signed-out',
-    attempt: { id: 'sim-attempt', phase: 'waiting-confirmation', phone: '150***9523' },
+})
+
+it('shows the signed-in identity instead of closing the dialog', async () => {
+  const signedIn: MobileworkView = {
+    status: 'credential-stored',
+    attempt: { id: 'sim-attempt', phase: 'succeeded', phone: '150***9523' },
+    user: { realName: '黄臻卿', userName: 'huang', phoneNumber: '150***9523', orgName: 'Org' },
   }
-  const start = vi.fn().mockResolvedValueOnce(slider).mockResolvedValueOnce(waiting)
-  const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => slider) } }
+  const start = vi.fn().mockResolvedValueOnce(signedIn)
+  const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => signedIn), signOut: vi.fn(async () => undefined) } }
   render(<SignInDialog {...props} />)
   fireEvent.change(screen.getByLabelText(en.simPhoneLabel), { target: { value: '15005059523' } })
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.simSignIn })) })
-  const handle = screen.getByRole('slider')
-  handle.getBoundingClientRect = () => ({ left: 0, width: 300, right: 300, top: 0, bottom: 40, height: 40, x: 0, y: 0, toJSON: () => ({}) })
-  fireEvent.pointerDown(handle, { pointerId: 1, clientX: 0 })
-  fireEvent.pointerMove(handle, { pointerId: 1, clientX: 150 })
-  await act(async () => { fireEvent.pointerUp(handle, { pointerId: 1, clientX: 150 }) })
-  expect(start).toHaveBeenCalledTimes(2)
-  expect(start.mock.calls[1]?.[1]).toMatchObject({ ant: 'slide-1' })
+  expect(screen.queryByText(en.simSignedInAs.replace('{name}', '黄臻卿'))).toBeNull()
+  expect(props.close).toHaveBeenCalledOnce()
 })
 
 it('shows the sanitized backend reason when a SIM attempt fails', async () => {
@@ -252,7 +285,7 @@ it('shows the sanitized backend reason when a SIM attempt fails', async () => {
     attempt: { id: 'sim-attempt', phase: 'failed', phone: '150***9523', errorCode: 'rejected', errorMessage: '版本不在可用列表' },
   }
   const start = vi.fn().mockResolvedValueOnce(failed)
-  const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => failed) } }
+  const props = { ...dialogProps(null), sim: { start, cancel: vi.fn(async () => failed), signOut: vi.fn(async () => undefined) } }
   render(<SignInDialog {...props} />)
   fireEvent.change(screen.getByLabelText(en.simPhoneLabel), { target: { value: '15005059523' } })
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.simSignIn })) })

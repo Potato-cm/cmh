@@ -5,15 +5,17 @@ import css from './AccountAvatar.module.css'
 
 /**
  * Render a decorative avatar next to the account identity.
- * @param props - shared browser load outcome and rendered-image failure reporter; absent data uses the default icon.
- * @returns picture or the default account icon.
+ * @param props - shared browser load outcome, failure reporter, and optional name initial.
+ * @returns picture, name initial, or the default account icon.
  */
-export function AccountAvatar({ avatar, avatarFailed }: {
+export function AccountAvatar({ avatar, avatarFailed, initial }: {
   avatar: AccountAvatarSnapshot | undefined
   avatarFailed: (snapshot: AccountAvatarSnapshot) => void
+  initial?: string | undefined
 }) {
   return avatar?.status === 'ready'
     ? <img className={css.image} src={avatar.url} alt="" referrerPolicy="no-referrer"
       onError={() => { avatarFailed(avatar) }} />
-    : <IconUserOutlineMedium size={16} />
+    : initial ? <span className={css.initial} aria-hidden="true">{initial}</span>
+      : <IconUserOutlineMedium size={16} />
 }

@@ -11,6 +11,13 @@ import type { AccountKey } from './locales.ts'
 import { authorizeUrlWithTheme } from './authorize-url.ts'
 import css from './SignInDialog.module.css'
 
+const SIM_RETRY_SECONDS = 60
+
+function formatCountdown(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+}
+
 /** @param props - safe account state, localized copy, and user actions. @returns login dialog. */
 export function SignInDialog({ account, colorScheme, start, cancel, close, useApiKey, t, sim }: {
   account: AccountSnapshot
@@ -27,13 +34,14 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [copyResult, setCopyResult] = useState<{ messageKey: 'copiedLink' | 'copyFailed' } | null>(null)
-  const [tab, setTab] = useState<'sim' | 'browser'>(sim === undefined ? 'browser' : 'sim')
+  const tab = sim === undefined ? 'browser' : 'sim'
   const [phone, setPhone] = useState('')
   const [ant, setAnt] = useState('')
   const [dogJson, setDogJson] = useState('')
   const [simView, setSimView] = useState<MobileworkView | null>(null)
   const [simBusy, setSimBusy] = useState(false)
   const [simFailed, setSimFailed] = useState(false)
+  const [retryIn, setRetryIn] = useState(0)
   const attempt = account.view?.attempt
   useEffect(() => { setCopyResult(null) }, [attempt?.id, attempt?.authorizeUrl])
   useEffect(() => {
@@ -51,7 +59,10 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
     && phase === 'failed' && attempt?.errorCode === 'no-response' ? 'noResponse' : 'failed'
   const waiting = active && !error
   const committing = phase === 'committing'
-  useEffect(() => { if (account.view?.status === 'credential-stored') close() }, [account.view?.status, close])
+  useEffect(() => {
+    if (tab !== 'browser' || account.view?.status !== 'credential-stored') return
+    close()
+  }, [account.view?.status, close, tab])
   useEffect(() => { setAnt(''); setDogJson('') }, [simView?.attempt?.slider?.id])
   const run = async (action: () => Promise<void>) => {
     setBusy(true)
@@ -96,9 +107,20 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
     try { setSimView(await sim.cancel()) }
     catch { setSimFailed(true) } finally { setSimBusy(false) }
   }
+  const cooling = retryIn > 0
+  useEffect(() => {
+    if (!cooling) return
+    const timer = setInterval(() => { setRetryIn(value => Math.max(0, value - 1)) }, 1000)
+    return () => { clearInterval(timer) }
+  }, [cooling])
   const simPhase = simView?.attempt?.phase
   const simWaiting = simPhase === 'waiting-confirmation' || simPhase === 'committing'
   const simError = simFailed || simPhase === 'failed'
+  const simSuccess = simView?.status === 'credential-stored' || simPhase === 'succeeded'
+  useEffect(() => {
+    if (cooling || simPhase !== 'waiting-confirmation') return
+    setSimView(null)
+  }, [cooling, simPhase])
   const simDescriptionKey: AccountKey = simError ? 'simError'
     : simPhase === 'slider-required' ? 'simSliderPrompt'
       : simWaiting ? 'simWaiting' : 'simDescription'
@@ -113,9 +135,9 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
         </button>
       </div>
       {tab === 'sim' ? <>
-        <p className={css.description}>{t(simDescriptionKey)}</p>
-        {simError && simView?.attempt?.errorMessage && <p className={css.simError}>{simView.attempt.errorMessage}</p>}
-        {simPhase !== 'slider-required' && <input className={css.input} data-sim-phone type="tel" inputMode="tel"
+        {!simSuccess && simPhase !== 'slider-required' && <p className={css.description}>{t(simDescriptionKey)}</p>}
+        {simError && <p className={css.simError}>{simView?.attempt?.errorMessage || t('simError')}</p>}
+        {!simSuccess && simPhase !== 'slider-required' && <input className={css.input} data-sim-phone type="tel" inputMode="tel"
           autoComplete="tel" aria-label={t('simPhoneLabel')} placeholder={t('simPhonePlaceholder')}
           value={phone} onChange={event => { setPhone(event.target.value) }} />}
         {simPhase === 'slider-required' && simView?.attempt?.slider && <SimSlider
@@ -126,6 +148,8 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
           onSolved={challenge => {
             setAnt(challenge.ant)
             setDogJson(challenge.dogJson)
+            setSimView(null)
+            setRetryIn(SIM_RETRY_SECONDS)
             void startSim(challenge)
           }}
         />}
@@ -138,21 +162,22 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
         {error ? t(failureKey) : expired ? t('timeoutDescription') : t('loginDescription')}
       </p>}
     </div>
-    <div className={css.actions}>
-      <Button variant="outline" className={css.secondaryButton} disabled={committing || busy || simBusy}
-        onClick={tab === 'sim' ? (simWaiting ? () => { void cancelSim() } : () => setTab('browser'))
-          : active ? dismiss : useApiKey}>
-        {t(tab === 'sim' ? (simWaiting ? 'cancel' : 'simUseBrowser') : active ? 'cancel' : 'addApiKey')}
-      </Button>
+    {(tab !== 'sim' || simPhase !== 'slider-required') && <div className={css.actions}>
+      {tab !== 'sim' && <Button variant="outline" className={css.secondaryButton} disabled={committing || busy}
+        onClick={active ? dismiss : useApiKey}>
+        {t(active ? 'cancel' : 'addApiKey')}
+      </Button>}
       <Button variant="primary" className={css.primaryButton} disabled={tab === 'sim'
-        ? simBusy || (simPhase === 'slider-required' ? dogJson === '' : phone.trim() === '')
+        ? simSuccess || retryIn > 0 || simBusy || (simPhase === 'slider-required' ? dogJson === '' : phone.trim() === '')
         : busy || committing || waiting || account.view === undefined}
       aria-label={tab === 'sim' ? undefined : waiting ? t('waiting') : undefined}
       onClick={() => { if (tab === 'sim') void startSim(); else void run(retry) }}>
         {tab === 'sim'
-          ? simBusy || simWaiting ? <IconLoadingOutlineRegular className={css.spinner} /> : t('simSignIn')
+          ? simSuccess ? t('simLoggedIn')
+            : retryIn > 0 ? formatCountdown(retryIn)
+              : simBusy || simWaiting ? <IconLoadingOutlineRegular className={css.spinner} /> : t('simSignIn')
           : waiting ? <IconLoadingOutlineRegular className={css.spinner} /> : t(expired || error ? 'retry' : 'signIn')}
       </Button>
-    </div>
+    </div>}
   </Modal>
 }

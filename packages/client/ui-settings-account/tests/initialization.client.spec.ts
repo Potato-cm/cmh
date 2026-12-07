@@ -58,6 +58,7 @@ it.each(['accepted', 'refused', 'disconnected', 'pending'] as const)('initialize
     remote: {
       $on: () => () => {},
       session: { initializeDefaultModel },
+      mobilework: { getState: async () => ({ ok: true, value: { status: 'signed-out', attempt: null } }) },
       account: { getProfile: async () => ({ ok: true, value: null }), getBalance: async () => ({ ok: true, value: null }),
         getNotifications },
       $stream: () => ({
@@ -95,4 +96,39 @@ it.each(['accepted', 'refused', 'disconnected', 'pending'] as const)('initialize
     for (const dispose of disposers.reverse()) dispose()
     log.mockRestore()
   }
+})
+
+it('restores the MobileWork identity from the stored host credential on startup', async () => {
+  vi.stubGlobal('dshDesktop', {})
+  let operations: AccountSectionInjected | undefined
+  const ctx = {
+    on: () => () => {}, provide: () => {}, emit: () => {}, parallel: async () => [],
+    effect: (install: () => (() => void) | undefined) => { install() },
+    locale: { register: () => () => {}, bind: () => (key: string) => key, getSnapshot: () => ({ active: 'en' }) },
+    configForms: {
+      get: () => ({ subscribe: () => () => {}, getSnapshot: () => ({ status: 'loading', value: undefined }) }),
+      describe: () => ({ subscribe: () => () => {}, getSnapshot: () => ({ error: null }) }),
+    },
+    slots: {
+      inject: (_name: string, install: () => (() => void) | undefined) => { install() },
+      register: (entry: { inject?: () => AccountSectionInjected }) => {
+        if (entry.inject) operations = entry.inject()
+        return () => {}
+      },
+    },
+    reflect: { provide: () => () => {} },
+    remoteAccess: { whenAccess: () => () => {} },
+    remote: {
+      $on: () => () => {},
+      session: { initializeDefaultModel: async () => ({ ok: true, value: undefined }) },
+      mobilework: { getState: async () => ({
+        ok: true, value: { status: 'credential-stored', attempt: null, user: { realName: '黄臻卿' } },
+      }) },
+      account: { getProfile: async () => ({ ok: true, value: null }), getBalance: async () => ({ ok: true, value: null }) },
+      $stream: () => ({ signal: new AbortController().signal, dispose: () => {} }),
+    },
+  }
+  apply(ctx as never)
+  await Promise.resolve()
+  expect(operations?.hooks.account.getSnapshot().mobileworkUser).toEqual({ realName: '黄臻卿' })
 })

@@ -43,10 +43,19 @@ export interface SimAttemptView {
   readonly slider?: SimSlider | undefined
 }
 
-/** Stored-credential presence and the latest client-safe attempt. */
+/** Client-safe identity fields from a stored MobileWork grant. */
+export interface SimUserView {
+  readonly realName?: string | undefined
+  readonly userName?: string | undefined
+  readonly phoneNumber?: string | undefined
+  readonly orgName?: string | undefined
+}
+
+/** Stored-credential presence, safe identity, and the latest client-safe attempt. */
 export interface MobileworkView {
   readonly status: 'signed-out' | 'credential-stored'
   readonly attempt: SimAttemptView | null
+  readonly user?: SimUserView | undefined
 }
 
 /** Token envelope from the SIM result endpoint. */

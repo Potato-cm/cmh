@@ -81,12 +81,16 @@ function requestHeaders(config: ResolvedConfig): Record<string, string> {
   return headers
 }
 
-async function postEnvelope(url: string, body: unknown, config: ResolvedConfig, signal: AbortSignal): Promise<Envelope> {
+async function postEnvelope(url: string, body: unknown, config: ResolvedConfig, signal: AbortSignal,
+  authorization?: string): Promise<Envelope> {
   let response: Response
   try {
     response = await fetch(url, {
       method: 'POST',
-      headers: requestHeaders(config),
+      headers: {
+        ...requestHeaders(config),
+        ...(authorization ? { Authorization: authorization } : {}),
+      },
       body: JSON.stringify(body),
       signal: requestSignal(signal, config.requestTimeoutMs),
       redirect: 'error',
@@ -258,12 +262,14 @@ export async function finishLogin(config: ResolvedConfig, tokenData: SimTokenDat
     if (!candidates.includes(composed)) candidates.push(composed)
   }
   let info: Envelope | undefined
+  let acceptedAuthorization: string | undefined
   let lastError: unknown
   for (const [index, candidate] of candidates.entries()) {
     try {
       const response = await getAuthorized(`${config.baseUrl}/gm/user/mw/info`, candidate, config, signal)
       if (response.code === 200) {
         info = response
+        acceptedAuthorization = candidate
         console.info('[mobilework-account] userinfo token shape accepted', { candidate: index + 1 })
         break
       }
@@ -281,7 +287,7 @@ export async function finishLogin(config: ResolvedConfig, tokenData: SimTokenDat
   const beta = profile?.beta === true
 
   try {
-    await postEnvelope(`${config.baseUrl}/gm/user/mw/info`, {}, config, signal)
+    await postEnvelope(`${config.baseUrl}/gm/user/mw/info`, {}, config, signal, acceptedAuthorization)
   } catch (_encryptedProfileFailed) {
     // The encrypted profile is best-effort; the plaintext profile already established the identity.
   }
@@ -289,8 +295,11 @@ export async function finishLogin(config: ResolvedConfig, tokenData: SimTokenDat
   if (!config.packageLegitimacyEnforce || beta) return
   const available = await postEnvelope(`${config.baseUrl}/ota/management/api/v1/webversion/available`, {
     versionName: config.clientVersion,
-  }, config, signal)
-  if (available.code !== 0 && available.code !== 200) {
-    throw new SimProtocolError('rejected', available.message || 'installation is not permitted')
+  }, config, signal, acceptedAuthorization)
+  if (available.code === 0 || available.code === 200) return
+  if (available.code >= 500) {
+    console.warn('[mobilework-account] package legitimacy check unavailable', { code: available.code })
+    return
   }
+  throw new SimProtocolError('rejected', available.message || 'installation is not permitted')
 }

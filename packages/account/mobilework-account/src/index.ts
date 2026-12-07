@@ -124,12 +124,21 @@ export class MobileworkAccount extends TypertRemoteService {
   @Remote
   async getState(): Promise<MobileworkView> {
     const record = await this.host.credentials.readRecord(KEY)
-    if (record !== undefined && (record.kind !== 'grant' || !grant.safeParse(record.payload).success)) {
+    const parsed = record?.kind === 'grant' ? grant.safeParse(record.payload) : undefined
+    if (record !== undefined && (record.kind !== 'grant' || parsed?.success !== true)) {
       throw new SimProtocolError('storage', 'stored MobileWork grant is invalid')
+    }
+    const rawUser = parsed?.success === true ? parsed.data.user : undefined
+    const user = rawUser === undefined ? undefined : {
+      ...(typeof rawUser.realName === 'string' ? { realName: rawUser.realName } : {}),
+      ...(typeof rawUser.userName === 'string' ? { userName: rawUser.userName } : {}),
+      ...(typeof rawUser.phoneNumber === 'string' ? { phoneNumber: maskPhone(rawUser.phoneNumber) } : {}),
+      ...(typeof rawUser.orgName === 'string' ? { orgName: rawUser.orgName } : {}),
     }
     return {
       status: record === undefined ? 'signed-out' : 'credential-stored',
       attempt: this.attempt?.view ?? this.lastView,
+      ...(user === undefined ? {} : { user }),
     }
   }
 

@@ -652,6 +652,18 @@ it('reads once per Settings entry, whatever section the entry opens', async () =
   expect(operations.refreshAccount).toHaveBeenCalledTimes(2)
 })
 
+it('shows the MobileWork identity and surname initial in the sidebar after sign-in', async () => {
+  const operations = mount({ status: 'signed-out', attempt: null }, en)
+  cleanup()
+  const snapshot: AccountSnapshot = {
+    ...operations.hooks.account.getSnapshot(),
+    mobileworkUser: { realName: '黄臻卿', phoneNumber: '150***9523' },
+  }
+  render(await accountMenu(operations, () => snapshot, false))
+  expect(screen.getByText('黄臻卿')).toBeTruthy()
+  expect(screen.getByText('黄')).toBeTruthy()
+})
+
 it('reads the account again when the user returns from the top-up view, and not from usage', async () => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   const platform: PlatformBridge = { open: vi.fn(async () => {}), setBounds: vi.fn(async () => {}), close: vi.fn(async () => {}) }

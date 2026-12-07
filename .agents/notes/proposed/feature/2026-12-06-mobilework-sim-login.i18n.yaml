@@ -12,8 +12,8 @@
   en: acd71af807ea2d72
   zh: d2dadce73550ebac
 /agent-note-mobilework-sim-account-sign-in/proposal/integration-contract:
-  en: 16a4b4f4053b8a0d
-  zh: 819b71bfdb2396ca
+  en: 04250904033d9994
+  zh: b2697fd04593d845
 /agent-note-mobilework-sim-account-sign-in/proposal/baseurl-configuration:
   en: 413f4f1da81b717c
   zh: 5b72aefcee193b59
@@ -21,29 +21,29 @@
   en: 6fb15ff02367dcd4
   zh: 51285b3dd718a155
 /agent-note-mobilework-sim-account-sign-in/proposal/dsh-package-changes:
-  en: 0e4cdeaf4aebefdf
-  zh: df740729675b33c9
+  en: baed433a2a5f989e
+  zh: 8bde5210b24a38a0
 /agent-note-mobilework-sim-account-sign-in/proposal/authorization-flow-in-dsh:
-  en: eb7c739682a5b22e
-  zh: 93b3ad6f84ff570a
+  en: d8ce7cbb85c30067
+  zh: 8ddd650643ec2a46
 /agent-note-mobilework-sim-account-sign-in/proposal/deferred-model-integration:
   en: 5d0567e0aad4cf0c
   zh: 959b9753ae8f06f2
 /agent-note-mobilework-sim-account-sign-in/proposal/default-login-ui-in-dsh:
-  en: 62036f3a0eb6a319
-  zh: 19f47a9d20ed0e0c
+  en: e7167c14a9f5a387
+  zh: 2a2f655ce78aa753
 /agent-note-mobilework-sim-account-sign-in/proposal/composition-and-configuration-in-dsh:
   en: bc3154b3dff57d3f
   zh: 8b11d60381829416
 /agent-note-mobilework-sim-account-sign-in/proposal/session-and-verification-in-dsh:
-  en: 0ebaf8b6c8ea261b
-  zh: 3aa767726d07e76f
+  en: 8b37e0d263e6ce9b
+  zh: 1140afd4491ba279
 /agent-note-mobilework-sim-account-sign-in/alternatives-considered:
   en: f494c9f7d76418d9
   zh: 2ecb95825fb66c85
 /agent-note-mobilework-sim-account-sign-in/acceptance-criteria:
-  en: 359339505e1fcc69
-  zh: 016bffeb18d8dc1e
+  en: b72fe196abc8442c
+  zh: 3e5cdd06f09a4fe8
 /agent-note-mobilework-sim-account-sign-in/risks:
-  en: 45604d34330a4234
-  zh: 70fa9a6a92318558
+  en: d30bdbca17fed1fe
+  zh: f0b68e42f16be137

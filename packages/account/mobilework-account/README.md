@@ -45,5 +45,5 @@ No KV-cache effect.
 ## Known Limitations and Deferred Work
 
 - The Tianai slider is rendered by the account settings UI; this service accepts the serialized `ant`/`dog` trace produced by that component.
-- The installation legitimacy check is fail-closed when `packageLegitimacyEnforce` is enabled, and the backend must accept the configured `clientVersion` for this non-MobileWork client.
+- The installation legitimacy check is fail-closed on explicit rejection when `packageLegitimacyEnforce` is enabled. A backend `5xx` response is treated as a check outage and logged, not treated as a rejection.
 - The model gateway integration is deferred to a separate moma LLM plan.

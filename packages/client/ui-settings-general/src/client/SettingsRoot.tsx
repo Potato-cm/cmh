@@ -13,22 +13,16 @@
  * is active. Visible dialog chrome belongs to the step, so a
  * mounted-but-deciding step paints nothing here.
  */
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import clsx from 'clsx'
 import {
-  ConnectionIndicator, Tooltip, useModalLayer,
+  Tooltip, useModalLayer,
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
   IconPersonalizationOutlineMedium, IconRemoteConnectionOutlineMedium, IconSettingsOutlineMedium, IconUserOutlineMedium,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
 import css from './SettingsRoot.module.css'
 import { DesktopUpdateIndicator } from './DesktopUpdateIndicator.tsx'
-
-const RECOVERY_CONFIRMATION_MS = 2_000
-
-/** Minimum visible time for the connecting pill; shorter attempts read as flicker. */
-const CONNECTING_MIN_VISIBLE_MS = 800
 
 /** Nav glyph by section id; unknown ids fall back to the settings gear. */
 function navIcon(id: string) {
@@ -121,7 +115,7 @@ function SettingsPanel({ rows, renderSlot, renderFactorySlot, activeId, onSelect
  */
 export function SettingsRoot(props: SettingsRootComponentProps) {
   const {
-    wide, reconnect, useConnectionState, useSections, useOnboardingSteps, useSessions, renderSlot, renderFactorySlot, t,
+    wide, useSections, useOnboardingSteps, useSessions, renderSlot, renderFactorySlot, t,
     useDesktopUpdate, openDesktopUpdate, useStore, actions, useShortcuts, useDocumentPortal,
   } = props
   const Portal = useDocumentPortal()
@@ -130,17 +124,12 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
   const { close, openSection } = actions
   const [requestedOnboarding, setRequestedOnboarding] = useState<string | undefined>()
   const [completedOnboarding, setCompletedOnboarding] = useState<ReadonlySet<string>>(() => new Set())
-  const [showRecovery, setShowRecovery] = useState(false)
-  const [holdConnecting, setHoldConnecting] = useState(false)
-  const connectingShownAt = useRef<number | undefined>(undefined)
 
   // The ledger tick keeps the nav rows fresh: registrants re-register with
   // freshly localized text on locale change, and the trigger/header/close
   // seats re-render through their own outlets' subscriptions.
   const rows = useSections(s => s)
   const desktopUpdate = useDesktopUpdate(state => state)
-  const connectionState = useConnectionState(state => state)
-  const previousConnectionState = useRef(connectionState)
   const onboardingSteps = useOnboardingSteps(s => s)
   const onboardingActive = useSessions((state) => {
     const main = Object.values(state.byId)
@@ -168,43 +157,6 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
     if (appeared && open) close()
   }, [onboardingStep, open, close])
 
-  useLayoutEffect(() => {
-    const previous = previousConnectionState.current
-    previousConnectionState.current = connectionState
-    if (connectionState !== 'connected') {
-      setShowRecovery(false)
-      return
-    }
-    if (previous !== 'disconnected' && previous !== 'connecting') return
-    setShowRecovery(true)
-  }, [connectionState])
-
-  // The confirmation window starts when the recovered pill becomes visible,
-  // which the connecting minimum-visible hold can delay past the transition.
-  useLayoutEffect(() => {
-    if (!showRecovery || holdConnecting) return
-    const timeout = window.setTimeout(() => { setShowRecovery(false) }, RECOVERY_CONFIRMATION_MS)
-    return () => { window.clearTimeout(timeout) }
-  }, [showRecovery, holdConnecting])
-
-  useLayoutEffect(() => {
-    if (connectionState === 'connecting') {
-      connectingShownAt.current = Date.now()
-      return
-    }
-    const shownAt = connectingShownAt.current
-    if (shownAt === undefined) return
-    connectingShownAt.current = undefined
-    const remaining = CONNECTING_MIN_VISIBLE_MS - (Date.now() - shownAt)
-    if (remaining <= 0) return
-    setHoldConnecting(true)
-    const timeout = window.setTimeout(() => { setHoldConnecting(false) }, remaining)
-    return () => {
-      window.clearTimeout(timeout)
-      setHoldConnecting(false)
-    }
-  }, [connectionState])
-
   const completeOnboardingStep = useCallback((id: string) => {
     setRequestedOnboarding(undefined)
     setCompletedOnboarding((previous) => {
@@ -212,15 +164,6 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
       return new Set([...previous, id])
     })
   }, [])
-
-  let connectionIndicator: ConnectionIndicatorState | undefined
-  if (connectionState === 'connecting' || holdConnecting) {
-    connectionIndicator = 'connecting'
-  } else if (connectionState === 'disconnected') {
-    connectionIndicator = 'disconnected'
-  } else if (showRecovery) {
-    connectionIndicator = 'recovered'
-  }
 
   const openSettings = (sectionId?: string): void => {
     if (sectionId === undefined) actions.open()
@@ -248,16 +191,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
             {renderSlot('settings.trigger', { wide })}
           </button>
         </Tooltip> })}
-        <ConnectionIndicator
-          state={wide && desktopUpdate.presentation?.phase !== 'installing' ? connectionIndicator : undefined}
-          disconnectedLabel={t('connection.error')}
-          connectingLabel={t('connection.connecting')}
-          recoveredLabel={t('connection.connected')}
-          reconnectActionLabel={t('connection.reconnect')}
-          restartActionLabel={t('connection.restart')}
-          onReconnect={reconnect}
-        />
-        <DesktopUpdateIndicator wide={wide} hidden={connectionIndicator !== undefined && desktopUpdate.presentation?.phase !== 'installing'}
+        <DesktopUpdateIndicator wide={wide} hidden={false}
           t={t} view={desktopUpdate} onOpen={openDesktopUpdate} />
       </div>
       {open && (

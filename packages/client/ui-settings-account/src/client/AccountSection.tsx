@@ -3,6 +3,7 @@ import { Big } from 'big.js'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Button, IconRightUpOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { AccountDetails, AccountView, SignInAttemptId } from '@deepseek-ai/dsh-deepseek-account/types'
+import type { SimUserView } from '@deepseek-ai/dsh-mobilework-account/types'
 import type { PropsRuntime, PropsLocale, InjectFace, HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PlatformPage, PlatformPages } from './platform-pages.ts'
 import type { SimSignInOperations } from './sim-contract.ts'
@@ -28,6 +29,8 @@ export interface AccountSnapshot {
   loginFailed?: boolean
   /** Model credential onboarding owns the login dialog and delays account notifications while mounted. */
   onboarding?: boolean
+  /** Client-safe MobileWork identity after a successful SIM sign-in. */
+  mobileworkUser?: SimUserView | undefined
   /** Desktop introduction covers the workspace during loading, saving, and exit animation.
    * True on Desktop until shell.overlay reports visibility, false in browsers; Desktop layouts must render that slot.
    */

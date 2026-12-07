@@ -57,7 +57,10 @@ async function fixture(options: Partial<ResolvedConfig> = config(), seed?: unkno
 function simBackend(code: number): void {
   mockFetch((url) => {
     if (url.endsWith('/www/auth/login/sim')) return envelope(code, code === 4006 ? { id: 'slide', captcha: sliderCaptcha } : 'state')
-    if (url.endsWith('/www/auth/login/sim/result')) return envelope(200, { token: 'Bearer raw-token', tokenHead: 'Bearer ' })
+    if (url.endsWith('/www/auth/login/sim/result')) return envelope(200, {
+      token: 'Bearer raw-token', tokenHead: 'Bearer ',
+      user: { realName: '黄臻卿', userName: 'huang', phoneNumber: '15005059523', orgName: 'Org' },
+    })
     if (url.endsWith('/gm/user/mw/info')) return envelope(200, { user: {} })
     return envelope(200, {})
   })
@@ -138,6 +141,7 @@ it('finishes login fail-closed while treating the encrypted profile as best-effo
   mockFetch((url, init) => {
     if (url.includes('webversion')) {
       expect(init?.method).toBe('POST')
+      expect(init?.headers).toMatchObject({ Authorization: 'Bearer token' })
       return envelope(0, {})
     }
     if (init?.method === 'POST') throw new Error('encrypted profile unavailable')
@@ -146,6 +150,9 @@ it('finishes login fail-closed while treating the encrypted profile as best-effo
   await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBeUndefined()
 
   mockFetch((url) => url.includes('webversion') ? envelope(403) : envelope(200, { beta: true }))
+  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBeUndefined()
+
+  mockFetch((url) => url.includes('webversion') ? envelope(500, null, '服务器异常') : envelope(200, {}))
   await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBeUndefined()
 
   mockFetch(() => envelope(403, null, 'no profile'))
@@ -186,6 +193,9 @@ it('stores a validated grant after a complete SIM login', async () => {
   expect(record?.kind).toBe('grant')
   expect(record?.kind === 'grant' ? record.payload : undefined)
     .toMatchObject({ version: 1, token: 'raw-token', issuer: 'https://mw.example/rbac/api' })
+  expect(state.user).toEqual({
+    realName: '黄臻卿', userName: 'huang', phoneNumber: '150***9523', orgName: 'Org',
+  })
 })
 
 it('exposes slider challenges and cancels an attempt without writing a grant', async () => {

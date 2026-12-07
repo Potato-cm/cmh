@@ -33,14 +33,20 @@ export function AccountMenu({
   }, [refreshAccount, settingsOpen])
   const account = useAccount(state => state)
   const colorScheme = useTheme(snapshot => snapshot.active.colorScheme)
-  const signedIn = account.view?.status === 'credential-stored'
+  const deepseekSignedIn = account.view?.status === 'credential-stored'
+  const mobileworkUser = account.mobileworkUser
+  const signedIn = deepseekSignedIn || mobileworkUser !== undefined
   const [signInNotice, setSignInNotice] = useState(0)
   useEffect(() => subscribeModelSignInRequired?.(() => { setSignInNotice(value => value + 1) }), [subscribeModelSignInRequired])
   const [expiryNotice, setExpiryNotice] = useState(false)
   useEffect(() => subscribeSessionExpired?.(() => { setExpiryNotice(true) }), [subscribeSessionExpired])
   const profile = account.details?.profile
-  const label = profile === undefined ? null : profile.status === 'ready'
-    ? profile.value.name ?? profile.value.contact ?? t('signedIn') : t('signedIn')
+  const profileLabel = profile === undefined ? null : profile.status === 'ready'
+    ? profile.value.name ?? profile.value.contact ?? null : null
+  const mobileworkLabel = mobileworkUser === undefined ? null
+    : mobileworkUser.realName || mobileworkUser.userName || null
+  const label = profileLabel ?? mobileworkLabel ?? t('signedIn')
+  const initial = mobileworkUser?.realName?.charAt(0) || mobileworkUser?.userName?.charAt(0)
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
@@ -65,7 +71,7 @@ export function AccountMenu({
         aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(value => !value) }}>
         {signedIn
           ? <span className={css.avatar} data-avatar-status={account.avatar?.status}>
-            <AccountAvatar avatar={account.avatar} avatarFailed={avatarFailed} />
+            <AccountAvatar avatar={account.avatar} avatarFailed={avatarFailed} initial={initial} />
           </span>
           : <IconEllipsisOutlineMedium size={14} />}
         {wide && <span className={css.label}>{signedIn ? label : t('more')}</span>}
@@ -82,7 +88,10 @@ export function AccountMenu({
         if (id === 'settings') { setOpen(false); trigger.current?.focus(); openSettings() }
         else if (id === 'contact') { setOpen(false); contactUs() }
         else if (id === 'signin') beginSignIn()
-        else void requestSignOut()
+        else if (!deepseekSignedIn && mobileworkUser !== undefined && sim !== undefined) {
+          setOpen(false)
+          void sim.signOut().catch(() => undefined)
+        } else void requestSignOut()
       }} />
     {account.loginVisible && !account.onboarding && <SignInDialog account={account} colorScheme={colorScheme}
       start={start} cancel={cancel} t={t} sim={sim}
