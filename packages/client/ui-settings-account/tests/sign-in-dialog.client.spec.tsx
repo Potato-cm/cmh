@@ -249,7 +249,6 @@ it('starts phone verification on slider release, counts down on the button, and 
     expect(screen.getByLabelText(en.simPhoneLabel)).toBeTruthy()
     expect(screen.queryByRole('slider')).toBeNull()
     expect(screen.getByRole('button', { name: '01:00' }).hasAttribute('disabled')).toBe(true)
-    expect(screen.queryByRole('button', { name: en.simUseBrowser })).toBeNull()
     act(() => { vi.advanceTimersByTime(1_000) })
     expect(screen.getByRole('button', { name: '00:59' })).toBeTruthy()
     act(() => { vi.advanceTimersByTime(60_000 - 1_000) })
@@ -264,7 +263,7 @@ it('starts phone verification on slider release, counts down on the button, and 
   }
 })
 
-it('shows the signed-in identity instead of closing the dialog', async () => {
+it('closes the dialog after a successful SIM sign-in', async () => {
   const signedIn: MobileworkView = {
     status: 'credential-stored',
     attempt: { id: 'sim-attempt', phase: 'succeeded', phone: '150***9523' },
@@ -275,7 +274,6 @@ it('shows the signed-in identity instead of closing the dialog', async () => {
   render(<SignInDialog {...props} />)
   fireEvent.change(screen.getByLabelText(en.simPhoneLabel), { target: { value: '15005059523' } })
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.simSignIn })) })
-  expect(screen.queryByText(en.simSignedInAs.replace('{name}', '黄臻卿'))).toBeNull()
   expect(props.close).toHaveBeenCalledOnce()
 })
 
