@@ -100,6 +100,10 @@ export function apply(ctx: Context): void {
       if (disposed || !result.ok || result.value.user === undefined) return
       publish({ ...snapshot, mobileworkUser: result.value.user })
       void refreshMobileworkBalance()
+      void ctx.remote.mobilework.probeSession().then((probe) => {
+        if (disposed || !probe.ok || probe.value !== 'expired') return
+        publish({ ...snapshot, mobileworkUser: undefined, mobileworkBalance: undefined, mobileworkBalanceStatus: undefined })
+      }).catch(() => undefined)
     }).catch(() => undefined)
     return () => { disposed = true }
   }, 'account: restore MobileWork identity')

@@ -56,7 +56,9 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
   const localFailure = failed || account.loginFailed || account.failed
   const error = localFailure || phase === 'failed'
   const failureKey = !localFailure
-    && phase === 'failed' && attempt?.errorCode === 'no-response' ? 'noResponse' : 'failed'
+    && phase === 'failed' && attempt?.errorCode === 'no-response' ? 'noResponse'
+    : !localFailure && phase === 'failed' && attempt?.errorCode === 'conflict' ? 'conflict'
+      : 'failed'
   const waiting = active && !error
   const committing = phase === 'committing'
   useEffect(() => {
@@ -121,8 +123,9 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
     if (cooling || simPhase !== 'waiting-confirmation') return
     setSimView(null)
   }, [cooling, simPhase])
-  const simDescriptionKey: AccountKey = simError ? 'simError'
-    : simPhase === 'slider-required' ? 'simSliderPrompt'
+  const simDescriptionKey: AccountKey = simError && simView?.attempt?.errorCode === 'conflict' ? 'simConflict'
+    : simError ? 'simError'
+      : simPhase === 'slider-required' ? 'simSliderPrompt'
       : simWaiting ? 'simWaiting' : 'simDescription'
   const title = tab === 'sim' ? t(simError ? 'failureTitle' : 'simTitle')
     : error ? t('failureTitle') : active ? t('browserTitle') : expired ? t('timeoutTitle') : t('loginTitle')

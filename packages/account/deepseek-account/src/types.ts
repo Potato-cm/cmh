@@ -20,7 +20,7 @@ export type SignInAttemptId = Branded<'SignInAttemptId'>
  * `protocol`: invalid response or authorization data; `expired`: authorization expired;
  * `storage`: local credential access or commit failed.
  */
-export type SignInErrorCode = 'no-response' | 'network' | 'protocol' | 'expired' | 'storage'
+export type SignInErrorCode = 'no-response' | 'network' | 'protocol' | 'expired' | 'storage' | 'conflict'
 /** Latest login attempt, including terminal outcomes until the next attempt. */
 export interface SignInAttemptView {
   readonly id: SignInAttemptId

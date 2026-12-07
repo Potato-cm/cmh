@@ -152,20 +152,20 @@ it('finishes login fail-closed while treating the encrypted profile as best-effo
     if (init?.method === 'POST') throw new Error('encrypted profile unavailable')
     return envelope(200, { id: 1 })
   })
-  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBeUndefined()
+  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBe('Bearer token')
 
   mockFetch((url) => url.includes('webversion') ? envelope(403) : envelope(200, { beta: true }))
-  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBeUndefined()
+  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBe('Bearer token')
 
   mockFetch((url) => url.includes('webversion') ? envelope(500, null, '服务器异常') : envelope(200, {}))
-  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBeUndefined()
+  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBe('Bearer token')
 
   mockFetch(() => envelope(403, null, 'no profile'))
   await expect(finishLogin(config(), { token: 'token' }, controller.signal)).rejects.toMatchObject({ code: 'rejected' })
   mockFetch((url) => url.includes('webversion') ? envelope(403, null, 'not allowed') : envelope(200, {}))
   await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).rejects.toMatchObject({ code: 'rejected' })
-  mockFetch((url) => url.includes('webversion') ? envelope(200, {}) : new Response('down', { status: 503 }))
-  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).rejects.toMatchObject({ code: 'network' })
+  mockFetch((url) => url.includes('webversion') ? new Response('down', { status: 503 }) : envelope(200, {}))
+  await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBe('Bearer token')
 
   const aborted = new AbortController()
   aborted.abort()
@@ -184,7 +184,7 @@ it('accepts the raw authorization shape when the normalized token is rejected', 
   })
   await expect(finishLogin(config(), {
     token: 'token', rawToken: 'bearer token', tokenHead: 'Bearer',
-  }, controller.signal)).resolves.toBeUndefined()
+  }, controller.signal)).resolves.toBe('bearer token')
   expect(userinfoCalls).toBe(2)
 })
 
@@ -230,6 +230,18 @@ it('reports configuration, invalid slider, and empty phone failures', async () =
   const invalid = await fixture({ clientId: '' })
   expect((await invalid.account.startSimSignIn('13800138000')).attempt?.errorCode).toBe('config')
   await expect(account.startSimSignIn('13800138000', { ant: 'a', dogJson: '{' })).rejects.toThrow()
+})
+
+it('refuses SIM sign-in while a DeepSeek grant exists', async () => {
+  const { ctx, account } = await fixture()
+  const deepseekKey = credentialKey('deepseek-account-platform', 'default')
+  await ctx.credentials.modifyRecord(deepseekKey, () => Promise.resolve({
+    kind: 'grant',
+    payload: { version: 1, token: 'deepseek-token', issuer: 'https://api-dsx.deepseek.com' },
+  } as CredentialRecord))
+  const view = await account.startSimSignIn('13800138000')
+  expect(view.attempt).toMatchObject({ phase: 'failed', errorCode: 'conflict' })
+  expect(await ctx.credentials.readRecord(KEY)).toBeUndefined()
 })
 
 it('signs out and validates persisted grants', async () => {

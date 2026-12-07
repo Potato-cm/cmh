@@ -299,8 +299,8 @@ export function Welcome({ api }: { api: WelcomeApi }) {
         <button id="sim-login" className="primary" type="button"
           disabled={simBusy || simCooling || simPhone.trim() === '' || simView?.attempt?.phase === 'slider-required'}
           onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void submitSim() }}>
-          {simBusy ? <StateDot state="ongoing" size={16} className="welcome-loading" />
-            : simCooling ? formatCountdown(simRetryIn) : accountCopy.simSignIn}
+          {simCooling ? formatCountdown(simRetryIn)
+            : simBusy ? <StateDot state="ongoing" size={16} className="welcome-loading" /> : accountCopy.simSignIn}
         </button>
         <button id="sim-back" className="secondary" type="button" disabled={simBusy} onClick={() => { void cancelSim() }}>{m.welcomeAuthCancel}</button>
       </div>

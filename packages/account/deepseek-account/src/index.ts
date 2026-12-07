@@ -32,6 +32,7 @@ declare module '@deepseek-ai/cordis' {
 
 const KEY = credentialKey('deepseek-account-platform', 'default')
 const DEVICE = credentialKey('deepseek-account-platform', 'device')
+const MOBILEWORK_KEY = credentialKey('mobilework-account', 'default')
 const grant = z.object({ version: z.literal(1), token: z.string().min(1), issuer: z.url() })
 const device = z.object({ id: z.uuid() })
 
@@ -506,6 +507,9 @@ export class DeepSeekAccount extends TypertRemoteService {
   @Remote
   async startSignIn(client: AccountClientMetadata, callbackOrigin: string, loginSource: 'web' | 'desktop'): Promise<AccountView> {
     if (this.removing !== undefined) await this.removing
+    if (await this.ctx.credentials.readRecord(MOBILEWORK_KEY) !== undefined) {
+      throw new PlatformAuthError('conflict')
+    }
     const origin = loginOrigin(callbackOrigin)
     if (this.closed) throw new PlatformAuthError('protocol')
     if (this.attempt !== undefined && ['initializing', 'waiting-browser', 'exchanging', 'committing'].includes(this.attempt.view.phase)) {

@@ -99,7 +99,7 @@ sequenceDiagram
 
 | Area | File | Change |
 |---|---|---|
-| New service | `packages/account/mobilework-account/package.json`, `tsconfig.json`, `src/config.ts`, `src/types.ts`, `src/protocol.ts`, `src/index.ts` | Owns the SIM protocol, grant payload, Remote state, probe, logout, balance, and usage URL |
+| New service | `packages/account/mobilework-account/package.json`, `tsconfig.json`, `src/types.ts`, `src/protocol.ts`, `src/index.ts` | Owns the SIM protocol, grant payload, Remote state, probe, logout, balance, and usage URL; config schema is inline in `src/index.ts` |
 | Account lifecycle protocol | `src/protocol.ts`, `tests/sim.spec.ts` | `probeSession`, `remoteLogout`, `getRemainTokenCount`, `getUsagePageUrl` with per-call timeouts |
 | Account UI | `ui-settings-account/src/client/{AccountMenu.tsx,AccountMenu.module.css,formatBalance.ts,sim-contract.ts,index.ts,locales.ts}`, `tests/{account,sign-in-dialog}.client.spec.tsx` | Balance card, `万Token` formatting, refresh, usage jump, localized failure copy |
 | Menu surface | `ui-primitives/src/client/{Menu.tsx,Menu.module.css}` | New `header` slot pinning the account card above scrolling menu rows |
@@ -138,9 +138,13 @@ The usage-page jump uses `POST ${OIDC_BASE_URL}/gm/oauth/code` with PKCE fields 
 
 This change does not modify `DeepSeekAuthKind`, `deepseek-auth`, web search or speech consumers, and adds no LLM provider. The service may expose `resolveRequestCredential(endpoint)` for the later plan, but it is not wired into any request-auth seam here. Login success is established by the committed grant and can be verified later by using the token against moma LLM in the separate plan.
 
+### Identity mutual exclusion
+
+DeepSeek and MobileWork credentials are mutually exclusive: at most one identity may be signed in at a time. Both Host services check the other credential before starting an authorization flow — `deepseek-account.startSignIn()` throws `PlatformAuthError('conflict')` when a MobileWork grant exists, and `mobilework-account.startSimSignIn()` returns a `conflict` failed view when a DeepSeek grant exists. The renderer disables the alternative sign-in entry and shows localized `conflict` / `simConflict` copy. Switching identities requires signing out first; sign-out only removes the current service's grant.
+
 ### Default login UI in dsh
 
-The Host service exposes Remote methods `startSimSignIn`, `cancelSimSignIn`, `getState`, and `signOut` under its own namespace; the client reads the latest attempt from `getState()` on each call. `startSimSignIn` submits the phone, returns a slider challenge on the first call, accepts `ant`/`dogJson` on the retry, and polls until a terminal result. Cross-plugin `accountSignIn.open()` also opens on SIM. The view uses the service's `MobileworkView` projection, and new copy enters all eight dictionaries in `src/client/locales.ts` with paired README metadata.
+The Host service exposes Remote methods `startSimSignIn`, `cancelSimSignIn`, `getState`, `signOut`, `probeSession`, `getRemainTokenCount`, and `getUsagePageUrl` under its own namespace; the client reads the latest attempt from `getState()` on each call. `startSimSignIn` submits the phone, returns a slider challenge on the first call, accepts `ant`/`dogJson` on the retry, and polls until a terminal result. Cross-plugin `accountSignIn.open()` also opens on SIM. The view uses the service's `MobileworkView` projection, and new copy enters all eight dictionaries in `src/client/locales.ts` with paired README metadata.
 
 The SIM dialog is the only sign-in surface in the settings dialog: it has no DeepSeek account button and its primary action is "登录". Phone entry starts a push. When the backend returns `4006`, `SimSlider.tsx` renders the background and template images with a separate track below them; releasing the pointer computes the `ant` id and `dog` trace and immediately calls `startSimSignIn` with that challenge. The phone verification starts at once, and the primary button becomes a 60-second countdown. When the countdown ends the button returns to an enabled "登录" and waits for a manual click; no automatic retry occurs. A backend rejection is shown as a red banner with the sanitized backend message.
 
@@ -148,7 +152,7 @@ A successful sign-in closes the dialog and returns to the main page. The client 
 
 ### Composition and configuration in dsh
 
-The service plugin mounts in `packages/bundle/base/cordis.patch.yml`, and its bare plugin name enters `packages/bundle/base/package.json` dependencies, so `acp`, `web`, `headless`, and `sdk` profiles all receive SIM by default. No optional bundle or product-policy exception is needed. Changing default composition is externally perceptible and needs an upgrade guide in the same change. Deployment-varying values are validated plugin config fields from `cordis.yml`: `baseUrl`, `clientId`, `clientType`, `clientVersion`, `pollIntervalMs`, `waitTimeoutMs`, `requestTimeoutMs`, `packageLegitimacyEnforce`, `oidcClientId`, `usageRedirectUri`, `sessionProbeIntervalMs`, `sessionProbeTimeoutMs`, `logoutTimeoutMs`, and `balanceTimeoutMs`. `oidcClientId` prefers `MOBILEWORK_OIDC_CLIENT_ID` and falls back to `MOBILEWORK_SIM_CLIENT_ID`; missing it fails the usage-page RPC loudly. `sim` is a fixed product default, not a tunable.
+The service plugin mounts in `packages/bundle/base/cordis.patch.yml`, and its bare plugin name enters `packages/bundle/base/package.json` dependencies, so `acp`, `web`, `headless`, and `sdk` profiles all receive SIM by default. No optional bundle or product-policy exception is needed. Changing default composition is externally perceptible and needs an upgrade guide in the same change. Deployment-varying values are validated plugin config fields from `cordis.yml`: `baseUrl`, `clientId`, `clientType`, `clientVersion`, `pollIntervalMs`, `waitTimeoutMs`, `requestTimeoutMs`, `packageLegitimacyEnforce`, `oidcClientId`, `usageRedirectUri`, `sessionProbeIntervalMs`, `sessionProbeTimeoutMs`, `logoutTimeoutMs`, and `balanceTimeoutMs`. `oidcClientId` prefers `MOBILEWORK_OIDC_CLIENT_ID`, falls back to `MOBILEWORK_SIM_CLIENT_ID`, then to `SMS_CLIENT_ID`; `clientId` accepts `MOBILEWORK_SIM_CLIENT_ID` or `SMS_CLIENT_ID`, and `clientVersion` accepts `MOBILEWORK_PRODUCT_VERSION` or `X_MW_VERSION`. Missing `oidcClientId` fails the usage-page RPC loudly. `sim` is a fixed product default, not a tunable.
 
 ### Session and verification in dsh
 

@@ -261,9 +261,9 @@ async function getAuthorized(url: string, authorization: string, config: Resolve
  * @param config - resolved deployment configuration.
  * @param tokenData - normalized token plus its original shape.
  * @param signal - caller cancellation signal.
- * @returns resolves when all blocking checks pass.
+ * @returns the Authorization header accepted by the plaintext profile check.
  */
-export async function finishLogin(config: ResolvedConfig, tokenData: SimTokenData, signal: AbortSignal): Promise<void> {
+export async function finishLogin(config: ResolvedConfig, tokenData: SimTokenData, signal: AbortSignal): Promise<string> {
   const candidates = [`${BEARER}${tokenData.token}`]
   if (tokenData.rawToken !== undefined && !candidates.includes(tokenData.rawToken)) candidates.push(tokenData.rawToken)
   if (tokenData.tokenHead !== undefined) {
@@ -301,14 +301,24 @@ export async function finishLogin(config: ResolvedConfig, tokenData: SimTokenDat
     // The encrypted profile is best-effort; the plaintext profile already established the identity.
   }
 
-  if (!config.packageLegitimacyEnforce || beta) return
-  const available = await postEnvelope(`${config.baseUrl}/ota/management/api/v1/webversion/available`, {
-    versionName: config.clientVersion,
-  }, config, signal, acceptedAuthorization)
-  if (available.code === 0 || available.code === 200) return
+  if (!config.packageLegitimacyEnforce || beta) return acceptedAuthorization ?? `${BEARER}${tokenData.token}`
+  let available: Envelope
+  try {
+    available = await postEnvelope(`${config.baseUrl}/ota/management/api/v1/webversion/available`, {
+      versionName: config.clientVersion,
+    }, config, signal, acceptedAuthorization)
+  } catch (error) {
+    // A 5xx from the entitlement service is an outage, not a rejection: let the user in.
+    if (error instanceof SimProtocolError && error.code === 'network' && error.message.startsWith('HTTP 5')) {
+      console.warn('[mobilework-account] package legitimacy check unavailable', { status: error.message })
+      return acceptedAuthorization ?? `${BEARER}${tokenData.token}`
+    }
+    throw error
+  }
+  if (available.code === 0 || available.code === 200) return acceptedAuthorization ?? `${BEARER}${tokenData.token}`
   if (available.code >= 500) {
     console.warn('[mobilework-account] package legitimacy check unavailable', { code: available.code })
-    return
+    return acceptedAuthorization ?? `${BEARER}${tokenData.token}`
   }
   throw new SimProtocolError('rejected', available.message || 'installation is not permitted')
 }
@@ -319,12 +329,13 @@ export async function finishLogin(config: ResolvedConfig, tokenData: SimTokenDat
  * @param signal - caller cancellation signal.
  * @returns `active`, `expired`, or `unknown` for transport and server faults.
  */
-export async function probeSession(config: ResolvedConfig, token: string, signal: AbortSignal): Promise<SimProbeStatus> {
+export async function probeSession(config: ResolvedConfig, token: string, signal: AbortSignal,
+  authorization = `${BEARER}${token}`): Promise<SimProbeStatus> {
   let response: Response
   try {
     response = await fetch(`${config.baseUrl}/gm/client/ping`, {
       method: 'GET',
-      headers: { Authorization: `${BEARER}${token}`, 'Cache-Control': 'no-cache' },
+      headers: { Authorization: authorization, 'Cache-Control': 'no-cache' },
       signal: requestSignal(signal, config.sessionProbeTimeoutMs),
       redirect: 'error',
     })
@@ -347,11 +358,13 @@ export async function probeSession(config: ResolvedConfig, token: string, signal
  * @param signal - caller cancellation signal.
  * @returns after the request succeeds, fails, or times out.
  */
-export async function remoteLogout(config: ResolvedConfig, token: string, signal: AbortSignal): Promise<void> {
+export async function remoteLogout(config: ResolvedConfig, token: string, signal: AbortSignal,
+  authorization?: string): Promise<void> {
   const url = `${config.baseUrl}/gm/user/logout?access_token=${encodeURIComponent(token)}`
   try {
     const response = await fetch(url, {
       method: 'GET',
+      headers: authorization ? { Authorization: authorization } : {},
       signal: requestSignal(signal, config.logoutTimeoutMs),
       redirect: 'error',
     })
@@ -368,10 +381,11 @@ export async function remoteLogout(config: ResolvedConfig, token: string, signal
  * @param signal - caller cancellation signal.
  * @returns a client-safe balance or failure without exposing the token.
  */
-export async function getRemainTokenCount(config: ResolvedConfig, token: string, signal: AbortSignal): Promise<SimBalanceResult> {
+export async function getRemainTokenCount(config: ResolvedConfig, token: string, signal: AbortSignal,
+  authorization = `${BEARER}${token}`): Promise<SimBalanceResult> {
   try {
     const envelope = await postEnvelope(`${new URL(config.baseUrl).origin}/mw2yunxi/tokensmgr/api/tokensCheck/getRemainTokenCount`,
-      {}, config, signal, `${BEARER}${token}`, config.balanceTimeoutMs)
+      {}, config, signal, authorization, config.balanceTimeoutMs)
     if (envelope.code !== 200) return { ok: false, error: envelope.message || 'balance request failed' }
     const data = envelope.data
     if (typeof data === 'number' && Number.isFinite(data)) return { ok: true, balance: data }
@@ -392,7 +406,8 @@ export async function getRemainTokenCount(config: ResolvedConfig, token: string,
  * @param signal - caller cancellation signal.
  * @returns a client-safe URL that the caller opens in the appropriate browser surface.
  */
-export async function getUsagePageUrl(config: ResolvedConfig, token: string, signal: AbortSignal): Promise<SimUsageUrlResult> {
+export async function getUsagePageUrl(config: ResolvedConfig, token: string, signal: AbortSignal,
+  authorization = `${BEARER}${token}`): Promise<SimUsageUrlResult> {
   const clientId = config.oidcClientId || config.clientId
   if (!clientId) return { ok: false, error: 'OIDC client id is not configured' }
   const state = randomBytes(32).toString('base64url')
@@ -410,7 +425,7 @@ export async function getUsagePageUrl(config: ResolvedConfig, token: string, sig
   if (config.usageRedirectUri) payload.redirect_uri = config.usageRedirectUri
   try {
     const envelope = await postEnvelope(`${config.baseUrl}/gm/oauth/code`, payload, config, signal,
-      `${BEARER}${token}`, config.balanceTimeoutMs)
+      authorization, config.balanceTimeoutMs)
     if (envelope.code !== 200) return { ok: false, error: envelope.message || 'WEB authorization failed' }
     const data = envelope.data
     if (typeof data !== 'object' || data === null) return { ok: false, error: 'WEB authorization response is invalid' }

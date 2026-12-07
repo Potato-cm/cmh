@@ -5,7 +5,7 @@ import type {} from '@deepseek-ai/cordis'
 export type SimSignInPhase = 'initializing' | 'pushing' | 'slider-required' | 'waiting-confirmation' | 'committing' | 'succeeded' | 'cancelled' | 'failed'
 
 /** Safe failure classifications rendered through the caller's locale dictionary. */
-export type SimSignInErrorCode = 'config' | 'network' | 'protocol' | 'timeout' | 'rejected' | 'storage'
+export type SimSignInErrorCode = 'config' | 'network' | 'protocol' | 'timeout' | 'rejected' | 'storage' | 'conflict'
 
 /** Slider challenge returned by the push endpoint. */
 export interface SimCaptcha {

@@ -25,11 +25,13 @@ declare module '@deepseek-ai/cordis' {
 }
 
 const KEY = credentialKey('mobilework-account', 'default')
+const DEEPSEEK_KEY = credentialKey('deepseek-account-platform', 'default')
 
 const grant = z.object({
   version: z.literal(1),
   token: z.string().min(1),
   issuer: z.string().min(1),
+  authorization: z.string().min(1).optional(),
   user: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
 })
 
@@ -186,6 +188,7 @@ export class MobileworkAccount extends TypertRemoteService {
     const trimmed = phone.trim()
     if (!trimmed) return this.failedView('rejected')
     if (!this.config.baseUrl || !this.config.clientId) return this.failedView('config')
+    if (await this.host.credentials.readRecord(DEEPSEEK_KEY) !== undefined) return this.failedView('conflict')
     await this.cancelSimSignIn()
 
     const dog = challenge ? parseDog(challenge.dogJson) : undefined
@@ -232,11 +235,12 @@ export class MobileworkAccount extends TypertRemoteService {
     return this.getState()
   }
 
-  private async readAccessToken(): Promise<string | undefined> {
+  private async readGrant(): Promise<{ token: string; authorization?: string } | undefined> {
     const record = await this.host.credentials.readRecord(KEY)
     if (record?.kind !== 'grant') return undefined
     const parsed = grant.safeParse(record.payload)
-    return parsed.success ? parsed.data.token : undefined
+    if (!parsed.success) return undefined
+    return { token: parsed.data.token, ...(parsed.data.authorization ? { authorization: parsed.data.authorization } : {}) }
   }
 
   /** Clear the grant only when the stored token still matches the probed token.
@@ -267,10 +271,10 @@ export class MobileworkAccount extends TypertRemoteService {
    */
   @Remote
   async probeSession(): Promise<SimProbeStatus> {
-    const token = await this.readAccessToken()
-    if (token === undefined) return 'expired'
-    const status = await probeSession(this.config, token, AbortSignal.any([]))
-    if (status === 'expired') await this.clearGrantIfCurrent(token)
+    const stored = await this.readGrant()
+    if (stored === undefined) return 'expired'
+    const status = await probeSession(this.config, stored.token, AbortSignal.any([]), stored.authorization)
+    if (status === 'expired') await this.clearGrantIfCurrent(stored.token)
     return status
   }
 
@@ -279,9 +283,9 @@ export class MobileworkAccount extends TypertRemoteService {
    */
   @Remote
   async getRemainTokenCount(): Promise<SimBalanceResult> {
-    const token = await this.readAccessToken()
-    if (token === undefined) return { ok: false, error: 'not signed in' }
-    return getRemainTokenCount(this.config, token, AbortSignal.any([]))
+    const stored = await this.readGrant()
+    if (stored === undefined) return { ok: false, error: 'not signed in' }
+    return getRemainTokenCount(this.config, stored.token, AbortSignal.any([]), stored.authorization)
   }
 
   /** Build the authenticated "my usage" page URL for the caller to open.
@@ -289,9 +293,9 @@ export class MobileworkAccount extends TypertRemoteService {
    */
   @Remote
   async getUsagePageUrl(): Promise<SimUsageUrlResult> {
-    const token = await this.readAccessToken()
-    if (token === undefined) return { ok: false, error: 'not signed in' }
-    return getUsagePageUrl(this.config, token, AbortSignal.any([]))
+    const stored = await this.readGrant()
+    if (stored === undefined) return { ok: false, error: 'not signed in' }
+    return getUsagePageUrl(this.config, stored.token, AbortSignal.any([]), stored.authorization)
   }
 
   /** Invalidate the server session best-effort, then remove the stored grant.
@@ -300,8 +304,8 @@ export class MobileworkAccount extends TypertRemoteService {
   @Remote
   async signOut(): Promise<MobileworkView> {
     await this.cancelSimSignIn()
-    const token = await this.readAccessToken()
-    if (token !== undefined) await remoteLogout(this.config, token, AbortSignal.any([]))
+    const stored = await this.readGrant()
+    if (stored !== undefined) await remoteLogout(this.config, stored.token, AbortSignal.any([]), stored.authorization)
     await this.clearGrant()
     return this.getState()
   }
@@ -325,11 +329,11 @@ export class MobileworkAccount extends TypertRemoteService {
         return
       }
       this.update(attempt, 'committing')
-      await finishLogin(this.config, polled.data, session.signal)
+      const authorization = await finishLogin(this.config, polled.data, session.signal)
       await session.commit({
         kind: 'grant',
         payload: {
-          version: 1, token: polled.data.token, issuer: this.config.baseUrl,
+          version: 1, token: polled.data.token, issuer: this.config.baseUrl, authorization,
           ...(polled.data.user === undefined ? {} : { user: polled.data.user }),
         },
       })
@@ -350,7 +354,7 @@ export class MobileworkAccount extends TypertRemoteService {
     this.lastView = attempt.view
   }
 
-  private async failedView(code: SimSignInErrorCode): Promise<MobileworkView> {
+  private async failedView(code: SimSignInErrorCode, errorMessage?: string): Promise<MobileworkView> {
     const record = await this.host.credentials.readRecord(KEY)
     return {
       status: record === undefined ? 'signed-out' : 'credential-stored',
@@ -359,6 +363,7 @@ export class MobileworkAccount extends TypertRemoteService {
         phase: 'failed',
         phone: '***',
         errorCode: code,
+        ...(errorMessage ? { errorMessage } : {}),
       },
     }
   }

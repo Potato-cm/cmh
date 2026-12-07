@@ -99,7 +99,7 @@ sequenceDiagram
 
 | 区域 | 文件 | 改造 |
 |---|---|---|
-| 新增服务 | `packages/account/mobilework-account/package.json`、`tsconfig.json`、`src/config.ts`、`src/types.ts`、`src/protocol.ts`、`src/index.ts` | 拥有 SIM 协议、grant payload、Remote 状态、探活、登出、余额与用量页 URL |
+| 新增服务 | `packages/account/mobilework-account/package.json`、`tsconfig.json`、`src/types.ts`、`src/protocol.ts`、`src/index.ts` | 拥有 SIM 协议、grant payload、Remote 状态、探活、登出、余额与用量页 URL；配置 Schema 内联在 `src/index.ts` |
 | 账户生命周期协议 | `src/protocol.ts`、`tests/sim.spec.ts` | `probeSession`、`remoteLogout`、`getRemainTokenCount`、`getUsagePageUrl`，带各自超时 |
 | 账户 UI | `ui-settings-account/src/client/{AccountMenu.tsx,AccountMenu.module.css,formatBalance.ts,sim-contract.ts,index.ts,locales.ts}`、`tests/{account,sign-in-dialog}.client.spec.tsx` | 余额卡片、`万Token` 格式化、刷新、用量页跳转、本地化失败文案 |
 | 菜单表面 | `ui-primitives/src/client/{Menu.tsx,Menu.module.css}` | 新增 `header` 插槽，将账户卡片固定在滚动菜单行之上 |
@@ -138,6 +138,10 @@ grant payload 为 `{ version: 1, token, issuer, user? }`，使用独立 zod sche
 
 本变更不修改 `DeepSeekAuthKind`、`deepseek-auth`、web 搜索或语音消费方，也不新增 LLM provider。服务可以为后续方案暴露 `resolveRequestCredential(endpoint)`，但本变更不把它接入任何请求认证 seam。登录成功以已提交的 grant 为准，并可在后续 moma LLM 方案中通过 token 验证。
 
+### 身份互斥
+
+DeepSeek 与 MobileWork 凭证互斥：同一时间只允许一个身份登录。两个 Host 服务在启动授权流程前都检查对方的凭证——存在 MobileWork grant 时 `deepseek-account.startSignIn()` 抛 `PlatformAuthError('conflict')`，存在 DeepSeek grant 时 `mobilework-account.startSimSignIn()` 返回 `conflict` 失败视图。renderer 禁用另一个登录入口，并显示本地化的 `conflict` / `simConflict` 文案。切换身份必须先登出当前身份；登出只清除当前服务的 grant。
+
 ### Default login UI in dsh
 
 Host 服务暴露自己的 namespace 下的 Remote 方法 `startSimSignIn`、`cancelSimSignIn`、`getState`、`signOut`、`probeSession`、`getRemainTokenCount` 和 `getUsagePageUrl`；客户端每次调用时从 `getState()` 读取最新尝试状态。`startSimSignIn` 提交手机号，首次返回滑块挑战，重试时接受 `ant`/`dogJson`，并轮询到终态。跨插件的 `accountSignIn.open()` 也默认打开 SIM。视图使用服务的 `MobileworkView` 投影，新增文案进入 `src/client/locales.ts` 的全部八种字典并配对 README 元数据。
@@ -148,7 +152,7 @@ SIM 弹窗是设置对话框里唯一的登录界面：没有 DeepSeek 账号按
 
 ### Composition and configuration in dsh
 
-服务插件挂载到 `packages/bundle/base/cordis.patch.yml`，其裸插件名加入 `packages/bundle/base/package.json` 的 dependencies，因此 `acp`、`web`、`headless`、`sdk` profile 都默认获得 SIM。不需要可选 bundle 或 product-policy 例外。改变默认组合是外部可感知变更，需要在同一变更中提供 upgrade guide。部署可变项都是来自 `cordis.yml` 的校验后插件配置字段：`baseUrl`、`clientId`、`clientType`、`clientVersion`、`pollIntervalMs`、`waitTimeoutMs`、`requestTimeoutMs`、`packageLegitimacyEnforce`、`oidcClientId`、`usageRedirectUri`、`sessionProbeIntervalMs`、`sessionProbeTimeoutMs`、`logoutTimeoutMs` 和 `balanceTimeoutMs`。`oidcClientId` 优先 `MOBILEWORK_OIDC_CLIENT_ID`，回落 `MOBILEWORK_SIM_CLIENT_ID`；缺失时用量页 RPC 明确报错。`sim` 是固定的产品默认值，不是可调项。
+服务插件挂载到 `packages/bundle/base/cordis.patch.yml`，其裸插件名加入 `packages/bundle/base/package.json` 的 dependencies，因此 `acp`、`web`、`headless`、`sdk` profile 都默认获得 SIM。不需要可选 bundle 或 product-policy 例外。改变默认组合是外部可感知变更，需要在同一变更中提供 upgrade guide。部署可变项都是来自 `cordis.yml` 的校验后插件配置字段：`baseUrl`、`clientId`、`clientType`、`clientVersion`、`pollIntervalMs`、`waitTimeoutMs`、`requestTimeoutMs`、`packageLegitimacyEnforce`、`oidcClientId`、`usageRedirectUri`、`sessionProbeIntervalMs`、`sessionProbeTimeoutMs`、`logoutTimeoutMs` 和 `balanceTimeoutMs`。`oidcClientId` 优先 `MOBILEWORK_OIDC_CLIENT_ID`，回落 `MOBILEWORK_SIM_CLIENT_ID`，再回落 `SMS_CLIENT_ID`；`clientId` 接受 `MOBILEWORK_SIM_CLIENT_ID` 或 `SMS_CLIENT_ID`，`clientVersion` 接受 `MOBILEWORK_PRODUCT_VERSION` 或 `X_MW_VERSION`。缺少 `oidcClientId` 时用量页 RPC 明确报错。`sim` 是固定的产品默认值，不是可调项。
 
 ### Session and verification in dsh
 
