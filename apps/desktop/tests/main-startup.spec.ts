@@ -456,6 +456,11 @@ vi.mock('../src/welcome-backend.ts', () => ({
       read: async (): Promise<unknown> => (await harness.hosts.at(-1)!.fetch()).json() as Promise<unknown>,
       save: async () => ({ ok: true }),
       account: { watch: harness.watchAccount, state: async () => ({ status: 'signed-out', attempt: null }) },
+      mobilework: {
+        state: async () => ({ status: 'signed-out', attempt: null }),
+        start: async () => ({ status: 'signed-out', attempt: null }),
+        cancel: async () => ({ status: 'signed-out', attempt: null }),
+      },
     }
   },
 }))

@@ -693,6 +693,7 @@ it('shows the MobileWork balance as 万Token and opens the usage page on click',
   fireEvent.click(screen.getByRole('button', { name: en.menu }))
   expect(screen.getByText('1,452,954.87万Token')).toBeTruthy()
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: new RegExp(en.simBalance) })) })
+  // oxlint-disable-next-line typescript/unbound-method -- the vi.fn mock is inspected, not detached for calling
   expect(sim.getUsagePageUrl).toHaveBeenCalledOnce()
   expect(open).toHaveBeenCalledExactlyOnceWith('about:blank', '_blank')
   expect(popup.location.href).toBe('https://example.test/myUsage')
@@ -711,6 +712,7 @@ it('refreshes the MobileWork balance without closing the menu', async () => {
   render(await accountMenu({ ...operations, sim }, () => snapshot, false))
   fireEvent.click(screen.getByRole('button', { name: en.menu }))
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.refreshBalance })) })
+  // oxlint-disable-next-line typescript/unbound-method -- the vi.fn mock is inspected, not detached for calling
   expect(sim.getRemainTokenCount).toHaveBeenCalledOnce()
   expect(screen.getByRole('menu')).toBeTruthy()
 })

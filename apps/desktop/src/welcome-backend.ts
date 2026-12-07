@@ -1,9 +1,11 @@
 import type { ProductEvent } from '@deepseek-ai/dsh-client-product-analytics/types'
-import type { MobileworkView, SimAttemptView, SimSignInChallenge, SimUserView } from '@deepseek-ai/dsh-mobilework-account/types'
+import type { MobileworkView, SimAttemptView, SimUserView } from '@deepseek-ai/dsh-mobilework-account/types'
 /** Native welcome operations using the shared Web authentication and RPC APIs. */
 
 import { randomUUID } from 'node:crypto'
 import { desktopAccountBackend, type DesktopAccountBackend } from './account-backend.ts'
+import type { DesktopWelcomeMobileworkBackend } from './welcome-sim.ts'
+export type { DesktopWelcomeMobileworkBackend }
 
 /** Metadata needed before the native entry or workspace becomes visible. */
 export interface WelcomeState {
@@ -13,16 +15,6 @@ export interface WelcomeState {
   readonly localePreference: string | null
   /** Effective Host theme preference; absent or invalid optional theme settings use system appearance. */
   readonly themePreference: 'light' | 'dark' | 'system'
-}
-
-/** MobileWork operations available before the workspace is visible. */
-export interface DesktopWelcomeMobileworkBackend {
-  /** @returns the current client-safe SIM state. */
-  state(): Promise<MobileworkView>
-  /** @param phone - MobileWork phone number. @param challenge - optional slider trace. @returns state after submitting. */
-  start(phone: string, challenge?: SimSignInChallenge): Promise<MobileworkView>
-  /** @returns client-safe state after cancelling the active attempt. */
-  cancel(): Promise<MobileworkView>
 }
 
 /** Narrow operations available to the native welcome flow. */
@@ -117,7 +109,7 @@ function parseMobileworkView(value: unknown): MobileworkView {
   return {
     status: value.status,
     attempt: parseSimAttempt(value.attempt),
-    ...(parseSimUser(value.user) === undefined ? {} : { user: parseSimUser(value.user) as SimUserView }),
+    ...(parseSimUser(value.user) === undefined ? {} : { user: parseSimUser(value.user) }),
   }
 }
 

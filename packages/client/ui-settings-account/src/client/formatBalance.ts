@@ -25,6 +25,6 @@ function addCommas(value: string): string {
  * @param tokens - raw token count returned by the backend.
  * @returns grouped two-decimal value in 万 units.
  */
-export function formatWanToken(tokens: number): string {
-  return `${(tokens / 10000).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}万Token`
+export function formatWanToken(tokens: number, unit: string): string {
+  return `${(tokens / 10000).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${unit}`
 }

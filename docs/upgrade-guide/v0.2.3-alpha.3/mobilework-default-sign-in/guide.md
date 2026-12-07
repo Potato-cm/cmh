@@ -16,7 +16,7 @@ The SIM flow reads `baseUrl`, `clientId`, and `clientVersion` from the plugin co
 ## Migration
 
 1. If your deployment needs SIM sign-in, set `OIDC_BASE_URL` to the full auth base including its mount path, for example `http://host:port/mw2yunxi/rbacmgr/api`, and set `MOBILEWORK_SIM_CLIENT_ID` to the SIM/SMS client ID (for example `862399690438881280`). Set `MOBILEWORK_PRODUCT_VERSION` to the product version forwarded as `X-MW-Version`; the backend rejects mismatched clients.
-2. If your deployment uses only DeepSeek accounts, leave those variables unset and select the browser tab in the sign-in dialog. You do not need to remove the plugin.
+2. If your deployment uses only DeepSeek accounts, leave those variables unset and use the separate DeepSeek account entry in account settings. The SIM dialog has no browser tab; you do not need to remove the plugin.
 3. If you compose a custom profile without the base bundle, add `@deepseek-ai/dsh-mobilework-account` to your patch only when you need the SIM path.
 
 Confirm the migration by opening the account sign-in dialog: SIM is selected first, and a configured deployment sends a phone confirmation without a browser window.

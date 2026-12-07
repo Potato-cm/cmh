@@ -240,7 +240,10 @@ it('starts phone verification on slider release, counts down on the button, and 
     fireEvent.change(screen.getByLabelText(en.simPhoneLabel), { target: { value: '15005059523' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.simSignIn })) })
     const handle = screen.getByRole('slider')
-    handle.getBoundingClientRect = () => ({ left: 0, width: 300, right: 300, top: 0, bottom: 40, height: 40, x: 0, y: 0, toJSON: () => ({}) })
+    handle.getBoundingClientRect = () => ({
+      left: 0, width: 300, right: 300, top: 0, bottom: 40, height: 40, x: 0, y: 0,
+      toJSON: () => ({}),
+    })
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 0 })
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 150 })
     await act(async () => { fireEvent.pointerUp(handle, { pointerId: 1, clientX: 150 }) })

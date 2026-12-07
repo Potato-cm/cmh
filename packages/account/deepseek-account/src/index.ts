@@ -32,12 +32,21 @@ declare module '@deepseek-ai/cordis' {
 
 const KEY = credentialKey('deepseek-account-platform', 'default')
 const DEVICE = credentialKey('deepseek-account-platform', 'device')
-const MOBILEWORK_KEY = credentialKey('mobilework-account', 'default')
 const grant = z.object({ version: z.literal(1), token: z.string().min(1), issuer: z.url() })
 const device = z.object({ id: z.uuid() })
 
 /** Deployment-specific platform and request deadlines. */
+/** A credential key belonging to another identity. */
+export interface ConflictingCredentialKey {
+  /** Credential namespace, for example `mobilework-account`. */
+  readonly namespace: string
+  /** Credential name inside that namespace, for example `default`. */
+  readonly name: string
+}
+
 export interface Config {
+  /** Credential keys of other identities that block a DeepSeek sign-in. */
+  conflictingCredentialKeys?: ConflictingCredentialKey[]
   /** Platform origin serving auth-api and browser pages. */
   platformOrigin?: string
   /** Harness API origin for account notifications. */
@@ -71,6 +80,7 @@ export interface Config {
 }
 /** Validated deployment choices. */
 const Config = Schema.object({
+  conflictingCredentialKeys: Schema.array(Schema.object({ namespace: Schema.string().min(1), name: Schema.string().min(1) })).default([]),
   platformOrigin: Schema.string().default('https://platform.deepseek.com'),
   harnessOrigin: Schema.string().default('https://harness.deepseek.com'),
   desktopPlatform: Schema.union([Schema.const('darwin'), Schema.const('win32'), Schema.const(null)]).default(null),
@@ -106,6 +116,7 @@ interface Attempt {
 export class DeepSeekAccount extends TypertRemoteService {
   static inject = ['credentials', 'authorization']
   static Config = Config
+  private readonly conflictingCredentialKeys: ConflictingCredentialKey[]
   private readonly origin: string
   private readonly harnessOrigin: string
   private readonly embeddedPageDist: string
@@ -138,6 +149,7 @@ export class DeepSeekAccount extends TypertRemoteService {
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'deepseekAccount', { namespace: 'account' })
     const resolved = Config(config)
+    this.conflictingCredentialKeys = resolved.conflictingCredentialKeys
     this.embeddedPageDist = resolved.embeddedPageDist
     this.origin = platformOrigin(resolved.platformOrigin, resolved.allowLoopbackHttp, 'platformOrigin')
     this.harnessOrigin = platformOrigin(resolved.harnessOrigin, resolved.allowLoopbackHttp, 'harnessOrigin')
@@ -507,8 +519,10 @@ export class DeepSeekAccount extends TypertRemoteService {
   @Remote
   async startSignIn(client: AccountClientMetadata, callbackOrigin: string, loginSource: 'web' | 'desktop'): Promise<AccountView> {
     if (this.removing !== undefined) await this.removing
-    if (await this.ctx.credentials.readRecord(MOBILEWORK_KEY) !== undefined) {
-      throw new PlatformAuthError('conflict')
+    for (const { namespace, name } of this.conflictingCredentialKeys) {
+      if (await this.ctx.credentials.readRecord(credentialKey(namespace, name)) !== undefined) {
+        throw new PlatformAuthError('conflict')
+      }
     }
     const origin = loginOrigin(callbackOrigin)
     if (this.closed) throw new PlatformAuthError('protocol')

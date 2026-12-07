@@ -87,11 +87,11 @@ it('parses push outcomes and reports bounded invalid responses', async () => {
   const controller = new AbortController()
   mockFetch((_url, init) => {
     expect(init?.headers).toMatchObject({ 'Content-Type': 'application/json', 'X-MW-Version': '1.0' })
-    const body = JSON.parse(String(init?.body ?? '{}')) as { cat?: string }
+    const body = JSON.parse((typeof init?.body === 'string' ? init.body : '{}')) as { cat?: string }
     if (body.cat === 'slider') return envelope(4006, { id: 'slide', captcha: sliderCaptcha })
     if (body.cat === 'missing') return envelope(302, null)
     if (body.cat === 'broken') return envelope(4006, { id: 1 })
-    if (body.cat === 'huge') return new Response('x'.repeat(70_000), { status: 200 })
+    if (body.cat === 'huge') return new Response('x'.repeat(300_000), { status: 200 })
     if (body.cat === 'json') return new Response('not json', { status: 200 })
     if (body.cat === 'array') return new Response('[]', { status: 200 })
     if (body.cat === 'httpfail') return new Response('down', { status: 503 })
@@ -154,17 +154,17 @@ it('finishes login fail-closed while treating the encrypted profile as best-effo
   })
   await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBe('Bearer token')
 
-  mockFetch((url) => url.includes('webversion') ? envelope(403) : envelope(200, { beta: true }))
+  mockFetch(url => url.includes('webversion') ? envelope(403) : envelope(200, { beta: true }))
   await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBe('Bearer token')
 
-  mockFetch((url) => url.includes('webversion') ? envelope(500, null, '服务器异常') : envelope(200, {}))
+  mockFetch(url => url.includes('webversion') ? envelope(500, null, '服务器异常') : envelope(200, {}))
   await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBe('Bearer token')
 
   mockFetch(() => envelope(403, null, 'no profile'))
   await expect(finishLogin(config(), { token: 'token' }, controller.signal)).rejects.toMatchObject({ code: 'rejected' })
-  mockFetch((url) => url.includes('webversion') ? envelope(403, null, 'not allowed') : envelope(200, {}))
+  mockFetch(url => url.includes('webversion') ? envelope(403, null, 'not allowed') : envelope(200, {}))
   await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).rejects.toMatchObject({ code: 'rejected' })
-  mockFetch((url) => url.includes('webversion') ? new Response('down', { status: 503 }) : envelope(200, {}))
+  mockFetch(url => url.includes('webversion') ? new Response('down', { status: 503 }) : envelope(200, {}))
   await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal)).resolves.toBe('Bearer token')
 
   const aborted = new AbortController()
@@ -211,13 +211,13 @@ it('exposes slider challenges and cancels an attempt without writing a grant', a
   expect(await ctx.credentials.readRecord(KEY)).toBeUndefined()
 
   mockFetch(async (url) => {
-    await new Promise(resolve => { setTimeout(resolve, 50) })
+    await new Promise((resolve) => { setTimeout(resolve, 50) })
     if (url.endsWith('/www/auth/login/sim')) return envelope(302, 'state')
     if (url.endsWith('/www/auth/login/sim/result')) return envelope(200, { token: 'Bearer raw-token' })
     return envelope(200, {})
   })
   const pending = account.startSimSignIn('13800138000')
-  await new Promise(resolve => { setTimeout(resolve, 10) })
+  await new Promise((resolve) => { setTimeout(resolve, 10) })
   await account.cancelSimSignIn()
   expect((await pending).attempt?.phase).toBe('cancelled')
   expect(await ctx.credentials.readRecord(KEY)).toBeUndefined()
@@ -259,7 +259,7 @@ it('signs out and validates persisted grants', async () => {
 })
 
 it('exposes headless authorization callbacks', async () => {
-  expect(headlessInteraction.notify()).toBeUndefined()
+  expect(() => { headlessInteraction.notify() }).not.toThrow()
   await expect(headlessInteraction.prompt()).rejects.toBeDefined()
 })
 
@@ -290,7 +290,7 @@ it('covers protocol fallbacks for malformed and transient responses', async () =
   expect(await pollResult(config(), '13800138000', 'state', controller.signal))
     .toEqual({ kind: 'error', message: 'SIM login was rejected' })
 
-  mockFetch((url) => url.includes('webversion') ? envelope(403) : envelope(200))
+  mockFetch(url => url.includes('webversion') ? envelope(403) : envelope(200))
   await expect(finishLogin(config({ packageLegitimacyEnforce: true }), { token: 'token' }, controller.signal))
     .rejects.toMatchObject({ code: 'rejected' })
   mockFetch(() => { throw new Error('down') })
@@ -304,7 +304,7 @@ it('covers protocol fallbacks for malformed and transient responses', async () =
 
 it('covers service failure branches and concurrent attempts', async () => {
   mockFetch((_url, init) => {
-    const body = JSON.parse(String(init?.body ?? '{}')) as { cat?: string; phoneNumber?: string }
+    const body = JSON.parse((typeof init?.body === 'string' ? init.body : '{}')) as { cat?: string; phoneNumber?: string }
     const phone = body.cat ?? body.phoneNumber
     if (phone === 'pushfail') return envelope(401, null, 'denied')
     if (phone === 'pollfail') {
@@ -333,14 +333,14 @@ it('covers service failure branches and concurrent attempts', async () => {
   expect((await broken.account.startSimSignIn('13800138000')).attempt?.errorCode).toBe('network')
 
   mockFetch(async (_url, init) => {
-    await new Promise(resolve => { setTimeout(resolve, 50) })
+    await new Promise((resolve) => { setTimeout(resolve, 50) })
     if (init?.signal?.aborted === true) throw init.signal.reason
     if (_url.endsWith('/www/auth/login/sim/result')) return envelope(200, { token: 'Bearer ok' })
     return envelope(302, 'state')
   })
   const concurrent = await fixture()
   const first = concurrent.account.startSimSignIn('11111111111')
-  await new Promise(resolve => { setTimeout(resolve, 10) })
+  await new Promise((resolve) => { setTimeout(resolve, 10) })
   const second = concurrent.account.startSimSignIn('22222222222')
   await Promise.all([first, second])
   expect((await concurrent.account.getState()).attempt).not.toBeNull()
@@ -412,7 +412,7 @@ it('parses balance values and builds the authenticated usage page URL', async ()
   let sentState = ''
   mockFetch((url, init) => {
     if (url.endsWith('/gm/oauth/code')) {
-      const body = JSON.parse(String(init?.body ?? '{}')) as { state: string }
+      const body = JSON.parse((typeof init?.body === 'string' ? init.body : '{}')) as { state: string }
       sentState = body.state
       return envelope(200, { state: 'server-echo', code: 'c', grant_type: 'authorization_code' })
     }

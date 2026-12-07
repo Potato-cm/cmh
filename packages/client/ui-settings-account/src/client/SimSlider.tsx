@@ -113,7 +113,8 @@ export function SimSlider({ ant, captcha, hint, solvedHint, onSolved }: {
       <img className={css.sliderTemplate} src={captcha.templateImage} alt="" draggable={false}
         style={{ width: `${String(templateWidth)}px`, height: `${String(visualHeight)}px`, transform: `translateX(${String(position)}px)` }} />
     </div>
-    <div ref={trackRef} className={css.sliderTrack} data-sim-slider role="slider" tabIndex={0}
+    <div ref={trackRef} className={css.sliderTrack} data-sim-slider data-dragging={dragging ? 'true' : undefined}
+      role="slider" tabIndex={0}
       aria-label={hint} aria-valuemin={0} aria-valuemax={MAX_POSITION} aria-valuenow={Math.round(position)}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp} onKeyDown={onKeyDown}>

@@ -11,7 +11,7 @@ English | [中文](README.zh.md)
 
 This service owns the default MobileWork sign-in path. It registers the `sim` authorization flow under `mobilework-account/default`, pushes a confirmation to the phone, polls until the phone confirms or the attempt times out, verifies the profile and installation, and commits a v1 grant under `ctx.credentials`.
 
-The token is a MobileWork/九天 credential, not a DeepSeek credential. It is never written into `deepseek-account-platform/default`. The `mobilework` Remote namespace exposes `startSimSignIn`, `cancelSimSignIn`, `getState`, and `signOut`; no token, full phone number, or slider answer leaves the Host.
+The token is a MobileWork/九天 credential, not a DeepSeek credential. It is never written into `deepseek-account-platform/default`. The `mobilework` Remote namespace exposes `getState`, `startSimSignIn`, `cancelSimSignIn`, `probeSession`, `getRemainTokenCount`, `getUsagePageUrl`, and `signOut`; no token, full phone number, or slider answer leaves the Host.
 
 ## Table of Contents
 

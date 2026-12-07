@@ -100,7 +100,7 @@ export function AccountMenu({
             <span className={css.balanceLabel}>{t('simBalance')}</span>
             <span className={css.balanceValue}>
               {account.mobileworkBalanceStatus === 'ready' && account.mobileworkBalance !== null && account.mobileworkBalance !== undefined
-                ? formatWanToken(account.mobileworkBalance)
+                ? formatWanToken(account.mobileworkBalance, t('simBalanceUnit'))
                 : t(account.mobileworkBalanceStatus === 'failed' ? 'balanceUnavailable' : 'loading')}
             </span>
           </button>

@@ -5,19 +5,10 @@ import { Toast } from '@deepseek-ai/dsh-client-ui-primitives/src/client/Toast.ts
 import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives/src/client/StateDot.tsx'
 import type { AccountView } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { MobileworkView, SimSignInChallenge } from '@deepseek-ai/dsh-mobilework-account/types'
-import { SimSlider } from '@deepseek-ai/dsh-client-ui-settings-account/src/client/SimSlider.tsx'
-import {
-  de as accountDe, en as accountEn, es as accountEs, fr as accountFr, ja as accountJa,
-  pt as accountPt, ru as accountRu, zh as accountZh,
-} from '@deepseek-ai/dsh-client-ui-settings-account/src/client/locales.ts'
+import { accountLocales, SimSlider } from '@deepseek-ai/dsh-client-ui-settings-account/src/client/sim-ui.ts'
 import type { WelcomeApi } from '../welcome-api.ts'
 
 type Page = 'entry' | 'key' | 'account' | 'sim'
-
-const accountLocales = {
-  en: accountEn, zh: accountZh, ja: accountJa, es: accountEs,
-  fr: accountFr, de: accountDe, ru: accountRu, pt: accountPt,
-} as const
 
 function formatCountdown(seconds: number): string {
   const minutes = Math.floor(seconds / 60)
@@ -51,7 +42,9 @@ export function Welcome({ api }: { api: WelcomeApi }) {
   const input = useRef<HTMLInputElement>(null)
   const keyButton = useRef<HTMLButtonElement>(null)
   const focusEntry = useRef(false)
-  const accountCopy = accountLocales[api.id as keyof typeof accountLocales] ?? accountEn
+  const accountCopy = Object.hasOwn(accountLocales, api.id)
+    ? accountLocales[api.id as keyof typeof accountLocales]
+    : accountLocales.en
   const [simPhone, setSimPhone] = useState('')
   const [simView, setSimView] = useState<MobileworkView | null>(null)
   const [simBusy, setSimBusy] = useState(false)
@@ -282,7 +275,7 @@ export function Welcome({ api }: { api: WelcomeApi }) {
       <section id="sim-page" className="key-heading" hidden={page !== 'sim'}>
         <h1 id="sim-title">{m.welcomeSimSignIn}</h1>
         <p id="sim-error" className="sim-error" role="alert" hidden={simError === ''}>{simError}</p>
-        {simView?.attempt?.slider !== undefined && simView.attempt.slider !== null
+        {simView?.attempt?.slider !== undefined
           ? <SimSlider ant={simView.attempt.slider.id} captcha={simView.attempt.slider.captcha}
             hint={accountCopy.simSliderPrompt} solvedHint={accountCopy.simSliderSolved}
             onSolved={(challenge) => { void submitSim(challenge) }} />

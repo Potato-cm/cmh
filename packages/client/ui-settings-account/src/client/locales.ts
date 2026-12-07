@@ -39,12 +39,10 @@ export const en = {
   simPhoneLabel: 'Phone number', simPhonePlaceholder: 'MobileWork phone number', simSignIn: 'Login',
   simSliderPrompt: 'Complete the verification slider to continue.',
   simSliderSolved: 'Verification trace ready.',
-  simRetryCountdown: 'Retrying in {time}…',
   simLoggedIn: 'Logged in',
-  simAntLabel: 'Verification token', simDogLabel: 'Verification trace (JSON)',
   simWaiting: 'Confirm the push on your phone to finish signing in.',
   simError: 'SIM sign-in failed. Check your number and try again.',
-  simBalance: 'Balance', refreshBalance: 'Refresh balance', simUsageUnavailable: 'Could not open the usage page. Please try again.',
+  simBalance: 'Balance', simBalanceUnit: '万Token', refreshBalance: 'Refresh balance', simUsageUnavailable: 'Could not open the usage page. Please try again.',
 } as const
 /** Account locale keys. */
 export type AccountKey = keyof typeof en
@@ -86,11 +84,9 @@ export const zh: Record<AccountKey, string> = {
   simPhoneLabel: '手机号', simPhonePlaceholder: 'MobileWork 手机号', simSignIn: '登录',
   simSliderPrompt: '请先完成滑块验证再继续。',
   simSliderSolved: '验证轨迹已生成。',
-  simRetryCountdown: '{time} 后自动重试…',
   simLoggedIn: '已登录',
-  simAntLabel: '验证令牌', simDogLabel: '验证轨迹（JSON）',
   simWaiting: '请在手机上确认推送以完成登录。', simError: 'SIM 登录失败，请检查手机号后重试。',
-  simBalance: '余额', refreshBalance: '刷新余额', simUsageUnavailable: '无法打开用量页，请重试。',
+  simBalance: '余额', simBalanceUnit: '万Token', refreshBalance: '刷新余额', simUsageUnavailable: '无法打开用量页，请重试。',
 }
 
 /** Japanese copy, checked against the English keys. */
@@ -156,12 +152,10 @@ export const ja = {
   'simPhoneLabel': '電話番号', 'simPhonePlaceholder': 'MobileWork の電話番号', 'simSignIn': 'ログイン',
   'simSliderPrompt': '続行するにはスライダー認証を完了してください。',
   'simSliderSolved': '認証トレースを生成しました。',
-  'simRetryCountdown': '{time} 後に再試行します…',
   'simLoggedIn': 'ログイン済み',
-  'simAntLabel': '認証トークン', 'simDogLabel': '認証トレース（JSON）',
   'simWaiting': 'ログインを完了するには、スマートフォンで確認してください。',
   'simError': 'SIM ログインに失敗しました。番号を確認して再試行してください。',
-  'simBalance': '残高', 'refreshBalance': '残高を更新', 'simUsageUnavailable': '利用状況ページを開けませんでした。もう一度お試しください。',
+  'simBalance': '残高', 'simBalanceUnit': '万トークン', 'refreshBalance': '残高を更新', 'simUsageUnavailable': '利用状況ページを開けませんでした。もう一度お試しください。',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -202,12 +196,10 @@ export const es = {
   simPhoneLabel: 'Número de teléfono', simPhonePlaceholder: 'Número de teléfono de MobileWork', simSignIn: 'Iniciar sesión',
   simSliderPrompt: 'Completa el deslizador de verificación para continuar.',
   simSliderSolved: 'Traza de verificación lista.',
-  simRetryCountdown: 'Reintentando en {time}…',
   simLoggedIn: 'Sesión iniciada',
-  simAntLabel: 'Token de verificación', simDogLabel: 'Trazas de verificación (JSON)',
   simWaiting: 'Confirma la notificación en tu teléfono para terminar de iniciar sesión.',
   simError: 'Error al iniciar sesión con SIM. Comprueba el número e inténtalo de nuevo.',
-  simBalance: 'Saldo', refreshBalance: 'Actualizar saldo', simUsageUnavailable: 'No se pudo abrir la página de uso. Inténtalo de nuevo.',
+  simBalance: 'Saldo', simBalanceUnit: '万 tokens', refreshBalance: 'Actualizar saldo', simUsageUnavailable: 'No se pudo abrir la página de uso. Inténtalo de nuevo.',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -248,12 +240,10 @@ export const fr = {
   simPhoneLabel: 'Numéro de téléphone', simPhonePlaceholder: 'Numéro de téléphone MobileWork', simSignIn: 'Se connecter',
   simSliderPrompt: 'Terminez le curseur de vérification pour continuer.',
   simSliderSolved: 'Trace de vérification prêt.',
-  simRetryCountdown: 'Nouvelle tentative dans {time}…',
   simLoggedIn: 'Connecté',
-  simAntLabel: 'Jeton de vérification', simDogLabel: 'Traçage de vérification (JSON)',
   simWaiting: 'Confirmez la notification sur votre téléphone pour terminer la connexion.',
   simError: 'Échec de la connexion SIM. Vérifiez le numéro et réessayez.',
-  simBalance: 'Solde', refreshBalance: 'Actualiser le solde', simUsageUnavailable: "Impossible d'ouvrir la page d'utilisation. Veuillez réessayer.",
+  simBalance: 'Solde', simBalanceUnit: '万 jetons', refreshBalance: 'Actualiser le solde', simUsageUnavailable: "Impossible d'ouvrir la page d'utilisation. Veuillez réessayer.",
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -294,12 +284,10 @@ export const de = {
   simPhoneLabel: 'Telefonnummer', simPhonePlaceholder: 'MobileWork-Telefonnummer', simSignIn: 'Anmelden',
   simSliderPrompt: 'Schließen Sie den Bestätigungs-Schieberegler ab.',
   simSliderSolved: 'Verifikationsspur bereit.',
-  simRetryCountdown: 'Neuer Versuch in {time}…',
   simLoggedIn: 'Angemeldet',
-  simAntLabel: 'Bestätigungstoken', simDogLabel: 'Bestätigungsablauf (JSON)',
   simWaiting: 'Bestätigen Sie die Push-Nachricht auf Ihrem Telefon, um die Anmeldung abzuschließen.',
   simError: 'SIM-Anmeldung fehlgeschlagen. Prüfen Sie die Nummer und versuchen Sie es erneut.',
-  simBalance: 'Guthaben', refreshBalance: 'Guthaben aktualisieren', simUsageUnavailable: 'Die Nutzungsseite konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.',
+  simBalance: 'Guthaben', simBalanceUnit: '万 Token', refreshBalance: 'Guthaben aktualisieren', simUsageUnavailable: 'Die Nutzungsseite konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -340,12 +328,10 @@ export const ru = {
   simPhoneLabel: 'Номер телефона', simPhonePlaceholder: 'Номер телефона MobileWork', simSignIn: 'Войти',
   simSliderPrompt: 'Пройдите проверку ползунком, чтобы продолжить.',
   simSliderSolved: 'След проверки готов.',
-  simRetryCountdown: 'Повторная попытка через {time}…',
   simLoggedIn: 'Вы вошли',
-  simAntLabel: 'Токен проверки', simDogLabel: 'Трассировка проверки (JSON)',
   simWaiting: 'Подтвердите push-уведомление на телефоне, чтобы завершить вход.',
   simError: 'Не удалось войти по SIM. Проверьте номер и попробуйте снова.',
-  simBalance: 'Баланс', refreshBalance: 'Обновить баланс', simUsageUnavailable: 'Не удалось открыть страницу использования. Попробуйте еще раз.',
+  simBalance: 'Баланс', simBalanceUnit: '万 токенов', refreshBalance: 'Обновить баланс', simUsageUnavailable: 'Не удалось открыть страницу использования. Попробуйте еще раз.',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -386,10 +372,8 @@ export const pt = {
   simPhoneLabel: 'Número de telefone', simPhonePlaceholder: 'Número de telefone MobileWork', simSignIn: 'Entrar',
   simSliderPrompt: 'Conclua o controlo de verificação para continuar.',
   simSliderSolved: 'Rastreio de verificação pronto.',
-  simRetryCountdown: 'Nova tentativa em {time}…',
   simLoggedIn: 'Conectado',
-  simAntLabel: 'Token de verificação', simDogLabel: 'Registo de verificação (JSON)',
   simWaiting: 'Confirme a notificação no seu telemóvel para concluir a sessão.',
   simError: 'Falha ao iniciar sessão com SIM. Verifique o número e tente novamente.',
-  simBalance: 'Saldo', refreshBalance: 'Atualizar saldo', simUsageUnavailable: 'Não foi possível abrir a página de utilização. Tente novamente.',
+  simBalance: 'Saldo', simBalanceUnit: '万 tokens', refreshBalance: 'Atualizar saldo', simUsageUnavailable: 'Não foi possível abrir a página de utilização. Tente novamente.',
 } satisfies Record<keyof typeof en, string>

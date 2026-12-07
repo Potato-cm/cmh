@@ -4,6 +4,7 @@ import type { AccountView, SignInAttemptId } from '@deepseek-ai/dsh-deepseek-acc
 import type { MobileworkView, SimSignInChallenge } from '@deepseek-ai/dsh-mobilework-account/types'
 import type { ProductEventMap } from '@deepseek-ai/dsh-client-product-analytics/types'
 import type { DesktopLocale } from './locale.ts'
+import { SIM_WELCOME_IPC } from './welcome-sim.ts'
 
 /** Private native welcome channels, installed only while its window exists. */
 export const WELCOME_IPC = {
@@ -15,10 +16,7 @@ export const WELCOME_IPC = {
   cancel: 'dsh-welcome:cancel',
   copyLink: 'dsh-welcome:copy-link',
   state: 'dsh-welcome:state',
-  simState: 'dsh-welcome:sim-state',
-  simStart: 'dsh-welcome:sim-start',
-  simCancel: 'dsh-welcome:sim-cancel',
-  simComplete: 'dsh-welcome:sim-complete',
+  ...SIM_WELCOME_IPC,
   takeNotice: 'dsh-welcome:take-notice',
 } as const
 

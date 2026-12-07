@@ -56,7 +56,7 @@ flowchart LR
   cfg --> plugin_dsh_base_authorization
   plugin_dsh_base_mobilework_account["mobilework-account<br/>@deepseek-ai/dsh-mobilework-account"]
   cfg --> plugin_dsh_base_mobilework_account
-  plugin_dsh_base_deepseek_account["deepseek-account<br/>@deepseek-ai/dsh-deepseek-account"]
+  plugin_dsh_base_deepseek_account["deepseek-account<br/>default"]
   cfg --> plugin_dsh_base_deepseek_account
   plugin_dsh_base_deepseek_auth["deepseek-auth<br/>@deepseek-ai/dsh-deepseek-auth"]
   cfg --> plugin_dsh_base_deepseek_auth
@@ -242,7 +242,7 @@ flowchart LR
 | `settings` | `@deepseek-ai/dsh-settings` |
 | `authorization` | `@deepseek-ai/dsh-authorization` |
 | `mobilework-account` | `@deepseek-ai/dsh-mobilework-account` |
-| `deepseek-account` | `@deepseek-ai/dsh-deepseek-account` |
+| `deepseek-account` | `default` |
 | `deepseek-auth` | `@deepseek-ai/dsh-deepseek-auth` |
 | `credentials` | `@deepseek-ai/dsh-credentials-local` |
 | `llm-pi-ai` | `@deepseek-ai/dsh-llm-pi-ai` |

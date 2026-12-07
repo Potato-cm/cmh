@@ -126,7 +126,7 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
   const simDescriptionKey: AccountKey = simError && simView?.attempt?.errorCode === 'conflict' ? 'simConflict'
     : simError ? 'simError'
       : simPhase === 'slider-required' ? 'simSliderPrompt'
-      : simWaiting ? 'simWaiting' : 'simDescription'
+        : simWaiting ? 'simWaiting' : 'simDescription'
   const title = tab === 'sim' ? t(simError ? 'failureTitle' : 'simTitle')
     : error ? t('failureTitle') : active ? t('browserTitle') : expired ? t('timeoutTitle') : t('loginTitle')
   return <Modal open headless title={title} onClose={dismiss} className={css.dialog as string}>
@@ -142,13 +142,13 @@ export function SignInDialog({ account, colorScheme, start, cancel, close, useAp
         {simError && <p className={css.simError}>{simView?.attempt?.errorMessage || t('simError')}</p>}
         {!simSuccess && simPhase !== 'slider-required' && <input className={css.input} data-sim-phone type="tel" inputMode="tel"
           autoComplete="tel" aria-label={t('simPhoneLabel')} placeholder={t('simPhonePlaceholder')}
-          value={phone} onChange={event => { setPhone(event.target.value) }} />}
+          value={phone} onChange={(event) => { setPhone(event.target.value) }} />}
         {simPhase === 'slider-required' && simView?.attempt?.slider && <SimSlider
           ant={simView.attempt.slider.id}
           captcha={simView.attempt.slider.captcha}
           hint={t('simSliderPrompt')}
           solvedHint={t('simSliderSolved')}
-          onSolved={challenge => {
+          onSolved={(challenge) => {
             setAnt(challenge.ant)
             setDogJson(challenge.dogJson)
             setSimView(null)

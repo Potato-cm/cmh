@@ -128,7 +128,7 @@ export class MobileworkAccount extends TypertRemoteService {
     super(ctx, 'mobileworkAccount', { namespace: 'mobilework' })
     this.host = ctx
     const resolved = Config(config)
-    this.config = { ...resolved, baseUrl: validateBaseUrl(resolved.baseUrl, 'baseUrl') } as ResolvedConfig
+    this.config = { ...resolved, baseUrl: validateBaseUrl(resolved.baseUrl, 'baseUrl') }
     ctx.authorization.registerFlow({
       key: KEY,
       label: 'MobileWork',
@@ -184,7 +184,7 @@ export class MobileworkAccount extends TypertRemoteService {
    * @returns client-safe state after the attempt settles.
    */
   @Remote
-  async startSimSignIn(phone: string, challenge?: SimSignInChallenge | undefined): Promise<MobileworkView> {
+  async startSimSignIn(phone: string, challenge?: SimSignInChallenge): Promise<MobileworkView> {
     const trimmed = phone.trim()
     if (!trimmed) return this.failedView('rejected')
     if (!this.config.baseUrl || !this.config.clientId) return this.failedView('config')

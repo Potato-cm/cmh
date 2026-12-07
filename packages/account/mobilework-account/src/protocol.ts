@@ -61,7 +61,8 @@ async function readEnvelope(response: Response): Promise<Envelope> {
   if (Buffer.byteLength(text) > MAX_BODY_BYTES) throw new SimProtocolError('protocol', 'response too large')
   let value: unknown
   try {
-    value = JSON.parse(text) as unknown
+    const parsed: unknown = JSON.parse(text)
+    value = parsed
   } catch (error) {
     throw new SimProtocolError('protocol', 'invalid JSON response', { cause: error })
   }
@@ -166,7 +167,7 @@ export async function triggerPush(config: ResolvedConfig, phone: string,
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
-      reject(signal.reason)
+      reject(signal.reason instanceof Error ? signal.reason : new Error(String(signal.reason)))
       return
     }
     const timer = setTimeout(() => {
@@ -175,7 +176,7 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
     }, ms)
     function onAbort(): void {
       clearTimeout(timer)
-      reject(signal.reason)
+      reject(signal.reason instanceof Error ? signal.reason : new Error(String(signal.reason)))
     }
     signal.addEventListener('abort', onAbort, { once: true })
   })

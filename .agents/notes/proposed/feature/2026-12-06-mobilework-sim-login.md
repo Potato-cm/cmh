@@ -12,6 +12,80 @@ dsh signs in through a DeepSeek PKCE browser flow and stores a `deepseek-account
 
 Make SIM the default sign-in method in one release that includes the Host flow, base-bundle mounting, and the settings UI. The committed grant is the end of this change. Using that token to call moma LLM is verification only; the model integration is designed separately.
 
+### Overall architecture
+
+```mermaid
+flowchart TD
+    U["User<br/>existing"] --> W["Web settings dialog<br/>modified"]
+    U --> D["Desktop welcome / workspace<br/>modified"]
+    U --> X["accountSignIn.open<br/>existing"]
+
+    subgraph CL["Client / renderer"]
+        direction TB
+        W --> UI["ui-settings-account<br/>modified: SIM tab, balance card, no DeepSeek button"]
+        D --> WS["Welcome SIM page<br/>new"]
+        X --> UI
+        WS --> SL["SimSlider<br/>new"]
+        UI --> SL
+        UI --> RPC["ctx.remote.mobilework seam<br/>existing"]
+        WS --> IPC["Welcome IPC state/start/cancel/complete<br/>modified"]
+    end
+
+    RPC -->|"Remote namespace mobilework"| SVC
+    IPC -->|"invoke"| SVC
+
+    subgraph HOST["DSH Host"]
+        direction TB
+        BUNDLE["bundle/base/cordis.patch.yml<br/>modified: mount service"] --> SVC
+        SVC["@deepseek-ai/dsh-mobilework-account<br/>new"] --> PROTO["SIM protocol<br/>new: push / slider / poll / finish"]
+        SVC --> GRANT["grant v1<br/>new: mobilework-account/default"]
+        SVC --> LIFE["lifecycle Remote<br/>new: probe / balance / usage / logout"]
+        SVC --> AUTH["ctx.authorization<br/>existing"]
+        SVC --> CRED["ctx.credentials<br/>existing"]
+        DS["dsh-deepseek-account<br/>modified: conflict guard"] --> CRED
+        CRED --> STORE[("credential store<br/>existing: one identity at a time")]
+        DS --> STORE
+        GRANT --> STORE
+    end
+
+    PROTO -->|"POST /www/auth/login/sim, /result"| MW["MobileWork auth backend<br/>external"]
+    PROTO -->|"profile / legitimacy"| MW
+    PHONE["Phone<br/>external"] -->|"SIM push confirm"| MW
+    LIFE -->|"ping / balance / usage / logout / oauth code"| GATE["MobileWork gateway<br/>external"]
+
+    GRANT -.->|"deferred, not wired here"| MOMA["moma LLM plan<br/>external"]
+
+    style U fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style X fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style RPC fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style AUTH fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style CRED fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style STORE fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style W fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style D fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style UI fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style IPC fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style BUNDLE fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style DS fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style WS fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style SL fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style SVC fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style PROTO fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style GRANT fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style LIFE fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style MW fill:#f5f5f5,stroke:#616161,color:#212121
+    style GATE fill:#f5f5f5,stroke:#616161,color:#212121
+    style PHONE fill:#f5f5f5,stroke:#616161,color:#212121
+    style MOMA fill:#f5f5f5,stroke:#616161,color:#212121
+```
+
+Architecture markers / acceptance legend:
+
+- Green `existing`: DSH modules that must stay unchanged — the renderer Remote seam, `ctx.authorization`, `ctx.credentials`, the credential store, and the `accountSignIn.open` entry point.
+- Orange `modified`: in-place changes to existing packages — the Web and Desktop entry surfaces, `ui-settings-account`, Welcome IPC, the base-bundle plugin row, and the `deepseek-account` conflict guard.
+- Blue `new`: the `@deepseek-ai/dsh-mobilework-account` service, its SIM protocol, grant schema, lifecycle Remotes, and the new slider/welcome surfaces.
+- Gray `external`: the MobileWork backend, gateway, phone, and the deferred moma LLM plan; none are DSH code. The dashed edge means the committed token is not wired into any request-auth seam here.
+
 ### Integration contract
 
 dsh must satisfy the following backend contract, extracted from MobileWork 2026.2.4-34. All URLs derive from a configured `baseUrl`, and each request has a 15s timeout.
@@ -110,11 +184,26 @@ sequenceDiagram
 
 The new service uses the Service class default export contract. Run `pnpm run gen-tsconfig-paths` after adding it. `llm-mobilework-account`, changes to `deepseek-auth`, closed-union consumer updates, and model catalog work are not part of this change; they belong to the separate moma LLM plan.
 
+### Module change summary
+
+| Module | Change points | Supported feature point |
+|---|---|---|
+| `@deepseek-ai/dsh-mobilework-account` (new) | Host service under namespace `mobilework`; `registerFlow` with key `mobilework-account/default` and method `sim`; seven `@Remote` methods (`getState`, `startSimSignIn`, `cancelSimSignIn`, `probeSession`, `getRemainTokenCount`, `getUsagePageUrl`, `signOut`); v1 grant with optional accepted `authorization`; `SimProtocolError`, 256 KB response limit, push/`4006`/poll/finish/ping/logout/balance/oauth-code/usage endpoints; 14 validated config fields; CAS-like `clearGrantIfCurrent(token)` | SIM default sign-in end to end, session lifecycle, mutual exclusion, and no token or slider answer in the renderer |
+| `@deepseek-ai/dsh-deepseek-account` | Config-driven `conflictingCredentialKeys` checked in `startSignIn`; `SignInErrorCode` gains `conflict` | Mutual exclusion from the DeepSeek side without depending on the MobileWork module |
+| `@deepseek-ai/dsh-api-remotes` | Imports and mounts `mobileworkRemote` and re-exports its types | Typed `ctx.remote.mobilework` for every client |
+| `packages/bundle/base` | New `mobilework-account` plugin row with environment-sourced config; bare dependency | SIM mounted by default in every shipped profile |
+| `apps/desktop` | `welcome-sim.ts` owns SIM IPC channels, backend interface and operations; `completeSimSignIn: enterWorkspace`; `WelcomePage` `sim` page reusing the `sim-ui.ts` barrel; `welcomeSimSignIn` in eight locales | SIM sign-in before workspace entry, with SIM wiring cohesive in one module |
+| `@deepseek-ai/dsh-client-ui-settings-account` | `mobilework.ts` owns Remote access, restore/probe/expiry, balance coalescing and SIM operations behind a snapshot patch; `sim-ui.ts` is the leaf barrel for `SimSlider` and dictionaries; `simBalanceUnit` is locale-owned; the account plugin stays a thin consumer | Settings sign-in surface, sidebar identity and balance, expiry reset, without embedding MobileWork behavior in the DeepSeek flow |
+| `@deepseek-ai/dsh-client-ui-primitives` | `Menu.header` slot rendered above the scrolling viewport | Account card pinned above menu rows |
+| `@deepseek-ai/dsh-liveshare` | Seven `mobilework/*` endpoints classified `owner-only` | Permission boundary for the new Remotes |
+| Generators, catalogs, and docs | `api-catalog.ts`, subsystem pages, config catalog, doc graphs, README allowlist, package reference, and upgrade guide | New service is discoverable and the default-composition change is auditable |
+| Build support | `tsconfig.base.json` path, `tsconfig.host.json` reference, `pnpm-lock.yaml` links, package dependencies | Source-plane resolution and Host compilation |
+
 ### Desktop welcome sign-in
 
 Desktop already mounts the SIM service and account UI in the workspace through `@dsh/default`, and `dshDesktop` makes the same Remote namespace available there. The remaining Desktop-only surface is the pre-workspace welcome window, whose renderer and IPC bridge are separate from the account settings UI. Add a SIM entry to the welcome entry page and a dedicated SIM page that reuses `SimSlider` from `ui-settings-account` and the account locale dictionaries. The welcome renderer keeps the same interaction contract as the settings dialog: phone input, slider release starts verification, a 60-second button countdown, manual retry, a red rejection banner, and workspace entry on success.
 
-Welcome IPC adds state/start/cancel/complete channels; the welcome backend forwards them to `mobilework/getState`, `mobilework/startSimSignIn`, `mobilework/cancelSimSignIn`, and `mobilework/signOut` through the existing generic `invoke`. The main process supplies a `completeSimSignIn` operation that calls `enterWorkspace`, and cancels any active SIM attempt when the welcome window closes without entering the workspace. Desktop Host configuration stays environment-driven through the same `OIDC_BASE_URL`, `MOBILEWORK_SIM_CLIENT_ID`, and `MOBILEWORK_PRODUCT_VERSION` values as Web; no credential or backend host is hardcoded in the renderer.
+Welcome IPC adds state/start/cancel/complete channels; the welcome backend forwards state/start/cancel to `mobilework/getState`, `mobilework/startSimSignIn`, and `mobilework/cancelSimSignIn` through the existing generic `invoke`. The `complete` channel is handled locally by the main process: `completeSimSignIn` calls `enterWorkspace` and does not call `mobilework/signOut`. Closing the welcome window without entering the workspace cancels any active SIM attempt. Desktop Host configuration stays environment-driven through the same `OIDC_BASE_URL`, `MOBILEWORK_SIM_CLIENT_ID`, and `MOBILEWORK_PRODUCT_VERSION` values as Web; no credential or backend host is hardcoded in the renderer.
 
 ### Authorization flow in dsh
 
@@ -174,6 +263,7 @@ A login method alone does not add a model-visible input, so `SESSION_FORMAT_VERS
 
 ## Acceptance criteria
 
+- The overall architecture diagram keeps the `existing`/`modified`/`new`/`external` acceptance markers, and the English and Chinese versions use a verbatim-identical Mermaid block.
 - A SIM attempt handles push `302`, push `4006`, polling `302` then `200`, explicit rejection codes, timeout, cancellation, and transient network errors without creating a session on cancel.
 - The normalized token is committed only under `mobilework-account/default` with a valid v1 grant; the DeepSeek grant is untouched.
 - `ctx.authorization.begin()` without a method selects `sim`, the UI opens on the SIM tab, and the primary sign-in action starts a SIM attempt.

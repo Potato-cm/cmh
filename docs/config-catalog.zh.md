@@ -1147,11 +1147,12 @@ export interface Config extends CuaConfig {
 ## `@deepseek-ai/dsh-deepseek-account`
 
 - `inject`: `credentials` · `authorization`
-- `source`: [`packages/account/deepseek-account/src/index.ts:39`](../packages/account/deepseek-account/src/index.ts)
+- `source`: [`packages/account/deepseek-account/src/index.ts:47`](../packages/account/deepseek-account/src/index.ts)
 
 ```ts config-catalog
-/** Deployment-specific platform and request deadlines. */
 export interface Config {
+  /** Credential keys of other identities that block a DeepSeek sign-in. */
+  conflictingCredentialKeys?: ConflictingCredentialKey[]
   /** Platform origin serving auth-api and browser pages. */
   platformOrigin?: string
   /** Harness API origin for account notifications. */
@@ -1182,6 +1183,14 @@ export interface Config {
   logoutRetryDelayMs?: number
   /** Upper bound for the entire local attempt, even if the server advertises a longer TTL. */
   attemptTimeoutMs?: number
+}
+
+/** A credential key belonging to another identity. */
+export interface ConflictingCredentialKey {
+  /** Credential namespace, for example `mobilework-account`. */
+  readonly namespace: string
+  /** Credential name inside that namespace, for example `default`. */
+  readonly name: string
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-deepseek-account -->
@@ -3361,7 +3370,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-mobilework-account`
 
 - `inject`: `credentials` · `authorization`
-- `source`: [`packages/account/mobilework-account/src/index.ts:31`](../packages/account/mobilework-account/src/index.ts)
+- `source`: [`packages/account/mobilework-account/src/index.ts:39`](../packages/account/mobilework-account/src/index.ts)
 
 ```ts config-catalog
 /** Validated deployment choices; no base URL has a built-in default. */
@@ -3382,6 +3391,18 @@ export interface Config {
   requestTimeoutMs?: number
   /** Whether a failed installation legitimacy check blocks sign-in. */
   packageLegitimacyEnforce?: boolean
+  /** OIDC client id used for the WEB temporary authorization code. */
+  oidcClientId?: string
+  /** Optional redirect URI included in the WEB authorization request. */
+  usageRedirectUri?: string
+  /** Interval between session liveness probes while a grant is stored. */
+  sessionProbeIntervalMs?: number
+  /** Timeout for a single session liveness probe. */
+  sessionProbeTimeoutMs?: number
+  /** Timeout for the best-effort remote logout request. */
+  logoutTimeoutMs?: number
+  /** Timeout for balance and WEB authorization requests. */
+  balanceTimeoutMs?: number
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-mobilework-account -->

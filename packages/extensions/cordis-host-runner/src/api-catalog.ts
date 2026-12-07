@@ -3038,7 +3038,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'current credential presence and the latest attempt view.',
       },
       {
-        signature: '@Remote async startSimSignIn(phone: string, challenge?: SimSignInChallenge | undefined): Promise<MobileworkView>',
+        signature: '@Remote async startSimSignIn(phone: string, challenge?: SimSignInChallenge): Promise<MobileworkView>',
         description: 'Start a SIM push, or retry the push with a completed slider challenge.',
         parameters: [{ name: 'phone', description: 'full MobileWork phone number, kept on the Host side.' }, { name: 'challenge', description: 'optional completed slider answer from the renderer.' }],
         returns: 'client-safe state after the attempt settles.',
@@ -3050,8 +3050,26 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'client-safe state after cancellation.',
       },
       {
+        signature: '@Remote async probeSession(): Promise<SimProbeStatus>',
+        description: 'Probe the stored session and clear only explicitly expired credentials.',
+        parameters: [],
+        returns: 'client-safe liveness status.',
+      },
+      {
+        signature: '@Remote async getRemainTokenCount(): Promise<SimBalanceResult>',
+        description: 'Read the current month\'s remaining token balance without exposing the token.',
+        parameters: [],
+        returns: 'client-safe balance result.',
+      },
+      {
+        signature: '@Remote async getUsagePageUrl(): Promise<SimUsageUrlResult>',
+        description: 'Build the authenticated "my usage" page URL for the caller to open.',
+        parameters: [],
+        returns: 'client-safe URL result.',
+      },
+      {
         signature: '@Remote async signOut(): Promise<MobileworkView>',
-        description: 'Remove the stored MobileWork grant.',
+        description: 'Invalidate the server session best-effort, then remove the stored grant.',
         parameters: [],
         returns: 'client-safe signed-out state.',
       },
@@ -9685,7 +9703,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'MobileworkView',
-    declaration: 'export interface MobileworkView {\n    readonly status: \'signed-out\' | \'credential-stored\';\n    readonly attempt: SimAttemptView | null;\n}',
+    declaration: 'export interface MobileworkView {\n    readonly status: \'signed-out\' | \'credential-stored\';\n    readonly attempt: SimAttemptView | null;\n    readonly user?: SimUserView | undefined;\n}',
   },
   {
     name: 'ModDefinition',
@@ -11641,11 +11659,23 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SignInErrorCode',
-    declaration: 'export type SignInErrorCode = \'no-response\' | \'network\' | \'protocol\' | \'expired\' | \'storage\';',
+    declaration: 'export type SignInErrorCode = \'no-response\' | \'network\' | \'protocol\' | \'expired\' | \'storage\' | \'conflict\';',
   },
   {
     name: 'SimAttemptView',
-    declaration: 'export interface SimAttemptView {\n    readonly id: string;\n    readonly phase: SimSignInPhase;\n    readonly phone: string;\n    readonly errorCode?: SimSignInErrorCode | undefined;\n    readonly slider?: SimSlider | undefined;\n}',
+    declaration: 'export interface SimAttemptView {\n    readonly id: string;\n    readonly phase: SimSignInPhase;\n    readonly phone: string;\n    readonly errorCode?: SimSignInErrorCode | undefined;\n    readonly errorMessage?: string | undefined;\n    readonly slider?: SimSlider | undefined;\n}',
+  },
+  {
+    name: 'SimBalanceResult',
+    declaration: 'export type SimBalanceResult = {\n    readonly ok: true;\n    readonly balance: number | null;\n} | {\n    readonly ok: false;\n    readonly error: string;\n};',
+  },
+  {
+    name: 'SimCaptcha',
+    declaration: 'export interface SimCaptcha {\n    readonly type: string;\n    readonly backgroundImage: string;\n    readonly templateImage: string;\n    readonly backgroundImageTag?: string | undefined;\n    readonly templateImageTag?: string | undefined;\n    readonly backgroundImageWidth?: number | undefined;\n    readonly backgroundImageHeight?: number | undefined;\n    readonly templateImageWidth?: number | undefined;\n    readonly templateImageHeight?: number | undefined;\n}',
+  },
+  {
+    name: 'SimProbeStatus',
+    declaration: 'export type SimProbeStatus = \'active\' | \'expired\' | \'unknown\';',
   },
   {
     name: 'SimSignInChallenge',
@@ -11653,7 +11683,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SimSignInErrorCode',
-    declaration: 'export type SimSignInErrorCode = \'config\' | \'network\' | \'protocol\' | \'timeout\' | \'rejected\' | \'storage\';',
+    declaration: 'export type SimSignInErrorCode = \'config\' | \'network\' | \'protocol\' | \'timeout\' | \'rejected\' | \'storage\' | \'conflict\';',
   },
   {
     name: 'SimSignInPhase',
@@ -11661,7 +11691,15 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SimSlider',
-    declaration: 'export interface SimSlider {\n    readonly id: string;\n    readonly captcha: string;\n}',
+    declaration: 'export interface SimSlider {\n    readonly id: string;\n    readonly captcha: SimCaptcha;\n}',
+  },
+  {
+    name: 'SimUsageUrlResult',
+    declaration: 'export type SimUsageUrlResult = {\n    readonly ok: true;\n    readonly url: string;\n} | {\n    readonly ok: false;\n    readonly error: string;\n};',
+  },
+  {
+    name: 'SimUserView',
+    declaration: 'export interface SimUserView {\n    readonly realName?: string | undefined;\n    readonly userName?: string | undefined;\n    readonly phoneNumber?: string | undefined;\n    readonly orgName?: string | undefined;\n}',
   },
   {
     name: 'SkillCandidate',

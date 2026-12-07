@@ -231,14 +231,29 @@ Owns the SIM attempt, its grant, and client-safe sign-in state.
  * @param challenge - optional completed slider answer from the renderer.
  * @returns client-safe state after the attempt settles.
  */
-@Remote async startSimSignIn(phone: string, challenge?: SimSignInChallenge | undefined): Promise<MobileworkView>
+@Remote async startSimSignIn(phone: string, challenge?: SimSignInChallenge): Promise<MobileworkView>
 
 /** Cancel the active SIM attempt without writing a grant.
  * @returns client-safe state after cancellation.
  */
 @Remote async cancelSimSignIn(): Promise<MobileworkView>
 
-/** Remove the stored MobileWork grant.
+/** Probe the stored session and clear only explicitly expired credentials.
+ * @returns client-safe liveness status.
+ */
+@Remote async probeSession(): Promise<SimProbeStatus>
+
+/** Read the current month's remaining token balance without exposing the token.
+ * @returns client-safe balance result.
+ */
+@Remote async getRemainTokenCount(): Promise<SimBalanceResult>
+
+/** Build the authenticated "my usage" page URL for the caller to open.
+ * @returns client-safe URL result.
+ */
+@Remote async getUsagePageUrl(): Promise<SimUsageUrlResult>
+
+/** Invalidate the server session best-effort, then remove the stored grant.
  * @returns client-safe signed-out state.
  */
 @Remote async signOut(): Promise<MobileworkView>

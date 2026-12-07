@@ -1,4 +1,4 @@
-/** Account settings registration and reconnecting Remote subscription. */
+/** Account settings registration and credential-change identity synchronization. */
 import type {} from '@deepseek-ai/dsh-client-product-analytics/client'
 import type { TranscriptViewMode } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { Context } from '@deepseek-ai/cordis'
@@ -11,10 +11,9 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-api-remote-access/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type { AccountUpdate, AccountDetails } from '@deepseek-ai/dsh-deepseek-account/types'
-import type { SimBalanceResult } from '@deepseek-ai/dsh-mobilework-account/types'
 import type { OnboardingChange } from './onboarding-contract.ts'
-import type { SimSignInOperations } from './sim-contract.ts'
 import type { PlatformBridge } from './PlatformOverlay.tsx'
+import { MobileworkController } from './mobilework.ts'
 import { ContactConfig, CONTACT_CONFIG_GLOBAL } from '../contact-config.ts'
 import { contactUrl } from './contact-url.ts'
 import { authorizeUrlWithTheme } from './authorize-url.ts'
@@ -73,46 +72,8 @@ export function apply(ctx: Context): void {
   ctx.effect(() => () => { browser.dispose() }, 'account: pending browser window')
   const listeners = new Set<() => void>()
   const publish = (value: AccountSnapshot) => { snapshot = value; for (const listener of listeners) listener() }
-  let balanceRequest: Promise<SimBalanceResult> | undefined
-  /** Read the MobileWork token count without exposing the access token to the renderer. */
-  const refreshMobileworkBalance = (): Promise<SimBalanceResult> => {
-    if (balanceRequest !== undefined) return balanceRequest
-    publish({ ...snapshot, mobileworkBalanceStatus: 'loading' })
-    const request = ctx.remote.mobilework.getRemainTokenCount()
-      .then((result) => {
-        if (!result.ok) throw result.error
-        const value = result.value
-        if (value.ok) publish({ ...snapshot, mobileworkBalance: value.balance, mobileworkBalanceStatus: 'ready' })
-        else publish({ ...snapshot, mobileworkBalanceStatus: 'failed' })
-        return value
-      })
-      .catch((): SimBalanceResult => {
-        publish({ ...snapshot, mobileworkBalanceStatus: 'failed' })
-        return { ok: false, error: 'balance request failed' }
-      })
-      .finally(() => { if (balanceRequest === request) balanceRequest = undefined })
-    balanceRequest = request
-    return request
-  }
-  ctx.effect(() => {
-    let disposed = false
-    void ctx.remote.mobilework.getState().then((result) => {
-      if (disposed || !result.ok || result.value.user === undefined) return
-      publish({ ...snapshot, mobileworkUser: result.value.user })
-      void refreshMobileworkBalance()
-      void ctx.remote.mobilework.probeSession().then((probe) => {
-        if (disposed || !probe.ok || probe.value !== 'expired') return
-        publish({ ...snapshot, mobileworkUser: undefined, mobileworkBalance: undefined, mobileworkBalanceStatus: undefined })
-      }).catch(() => undefined)
-    }).catch(() => undefined)
-    return () => { disposed = true }
-  }, 'account: restore MobileWork identity')
-  ctx.effect(() => ctx.remote.$on('credentials/record-updated', () => {
-    void ctx.remote.mobilework.getState().then((result) => {
-      if (!result.ok || result.value.user !== undefined) return
-      publish({ ...snapshot, mobileworkUser: undefined, mobileworkBalance: undefined, mobileworkBalanceStatus: undefined })
-    }).catch(() => undefined)
-  }), 'account: clear MobileWork identity on expiry')
+  const mobilework = new MobileworkController(ctx, (value) => { publish({ ...snapshot, ...value }) })
+  mobilework.attach()
   const avatar = new AccountAvatarLoader((value) => { publish({ ...snapshot, avatar: value }) })
   ctx.effect(() => () => { avatar.dispose() }, 'account: profile picture lifetime')
   /** @param locale - requested language. @returns client metadata with the current timezone. */
@@ -170,8 +131,8 @@ export function apply(ctx: Context): void {
       avatar.reset()
       browser.dispose()
       const { loginFailed: _loginFailed, ...current } = snapshot
-      publish({ ...current, view: undefined, details: undefined, avatar: undefined, failed: false,
-        loginVisible: false, mobileworkUser: undefined, mobileworkBalance: undefined, mobileworkBalanceStatus: undefined })
+      publish({ ...current, view: undefined, details: undefined, avatar: undefined, failed: false, loginVisible: false })
+      mobilework.clear()
       ctx.emit('account-ui/change', snapshot, true)
       return stream.dispose()
     }
@@ -219,7 +180,7 @@ export function apply(ctx: Context): void {
   // Extensions share explicit refreshes; profile and wallet reads remain coalesced.
   const refreshAccount = async (): Promise<void> => {
     avatar.retry()
-    await Promise.all([refresh(), snapshot.mobileworkUser === undefined ? Promise.resolve() : refreshMobileworkBalance(), ctx.parallel('account-ui/refresh')])
+    await Promise.all([refresh(), snapshot.mobileworkUser === undefined ? Promise.resolve() : mobilework.refreshBalance(), ctx.parallel('account-ui/refresh')])
   }
   /**
    * Narrow the shared channel to one surface's post-return read: only a viewer
@@ -271,36 +232,13 @@ export function apply(ctx: Context): void {
     showLogin(visible) { publish({ ...snapshot, loginVisible: visible }) },
     showSimLogin() { publish({ ...snapshot, loginVisible: true, loginFailed: false }) },
     sim: {
-      async start(phone, challenge) {
-        const result = await ctx.remote.mobilework.startSimSignIn(phone, challenge)
-        if (!result.ok) throw result.error
-        if (result.value.status === 'credential-stored') {
-          publish({ ...snapshot, mobileworkUser: result.value.user })
-          void refreshMobileworkBalance()
-        }
-        return result.value
-      },
-      async cancel() {
-        const result = await ctx.remote.mobilework.cancelSimSignIn()
-        if (!result.ok) throw result.error
-        return result.value
-      },
-      async getRemainTokenCount() {
-        return refreshMobileworkBalance()
-      },
-      async getUsagePageUrl() {
-        const result = await ctx.remote.mobilework.getUsagePageUrl()
-        if (!result.ok) throw result.error
-        return result.value
-      },
+      ...mobilework.operations,
       async signOut() {
-        const result = await ctx.remote.mobilework.signOut()
-        if (!result.ok) throw result.error
-        publish({ ...snapshot, mobileworkUser: undefined, mobileworkBalance: undefined,
-          mobileworkBalanceStatus: undefined, loginVisible: false })
+        await mobilework.operations.signOut()
+        publish({ ...snapshot, loginVisible: false })
         return undefined
       },
-    } satisfies SimSignInOperations,
+    },
     setOnboarding(active) { publish({ ...snapshot, onboarding: active }) },
     hooks: {
       account: {

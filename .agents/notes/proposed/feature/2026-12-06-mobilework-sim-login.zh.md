@@ -12,6 +12,80 @@ dsh 目前通过 DeepSeek PKCE 浏览器流程登录，并把凭据写入 `deeps
 
 在同一个版本中让 SIM 成为默认登录方式，交付 Host 流程、base bundle 挂载和设置页 UI。grant 提交即本变更的终点。用该 token 调 moma LLM 只作为登录成功验证，模型对接另行设计。
 
+### 整体架构
+
+```mermaid
+flowchart TD
+    U["User<br/>existing"] --> W["Web settings dialog<br/>modified"]
+    U --> D["Desktop welcome / workspace<br/>modified"]
+    U --> X["accountSignIn.open<br/>existing"]
+
+    subgraph CL["Client / renderer"]
+        direction TB
+        W --> UI["ui-settings-account<br/>modified: SIM tab, balance card, no DeepSeek button"]
+        D --> WS["Welcome SIM page<br/>new"]
+        X --> UI
+        WS --> SL["SimSlider<br/>new"]
+        UI --> SL
+        UI --> RPC["ctx.remote.mobilework seam<br/>existing"]
+        WS --> IPC["Welcome IPC state/start/cancel/complete<br/>modified"]
+    end
+
+    RPC -->|"Remote namespace mobilework"| SVC
+    IPC -->|"invoke"| SVC
+
+    subgraph HOST["DSH Host"]
+        direction TB
+        BUNDLE["bundle/base/cordis.patch.yml<br/>modified: mount service"] --> SVC
+        SVC["@deepseek-ai/dsh-mobilework-account<br/>new"] --> PROTO["SIM protocol<br/>new: push / slider / poll / finish"]
+        SVC --> GRANT["grant v1<br/>new: mobilework-account/default"]
+        SVC --> LIFE["lifecycle Remote<br/>new: probe / balance / usage / logout"]
+        SVC --> AUTH["ctx.authorization<br/>existing"]
+        SVC --> CRED["ctx.credentials<br/>existing"]
+        DS["dsh-deepseek-account<br/>modified: conflict guard"] --> CRED
+        CRED --> STORE[("credential store<br/>existing: one identity at a time")]
+        DS --> STORE
+        GRANT --> STORE
+    end
+
+    PROTO -->|"POST /www/auth/login/sim, /result"| MW["MobileWork auth backend<br/>external"]
+    PROTO -->|"profile / legitimacy"| MW
+    PHONE["Phone<br/>external"] -->|"SIM push confirm"| MW
+    LIFE -->|"ping / balance / usage / logout / oauth code"| GATE["MobileWork gateway<br/>external"]
+
+    GRANT -.->|"deferred, not wired here"| MOMA["moma LLM plan<br/>external"]
+
+    style U fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style X fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style RPC fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style AUTH fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style CRED fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style STORE fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    style W fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style D fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style UI fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style IPC fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style BUNDLE fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style DS fill:#fff3e0,stroke:#ef6c00,color:#e65100
+    style WS fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style SL fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style SVC fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style PROTO fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style GRANT fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style LIFE fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    style MW fill:#f5f5f5,stroke:#616161,color:#212121
+    style GATE fill:#f5f5f5,stroke:#616161,color:#212121
+    style PHONE fill:#f5f5f5,stroke:#616161,color:#212121
+    style MOMA fill:#f5f5f5,stroke:#616161,color:#212121
+```
+
+架构标记 / 验收图例：
+
+- 绿色 `existing`：必须保持不变的 DSH 既有模块——renderer Remote seam、`ctx.authorization`、`ctx.credentials`、凭据存储，以及 `accountSignIn.open` 入口。
+- 橙色 `modified`：对既有 package 的原地改动——Web 与 Desktop 登录入口、`ui-settings-account`、Welcome IPC、base bundle 插件行，以及 `deepseek-account` 的互斥守卫。
+- 蓝色 `new`：`@deepseek-ai/dsh-mobilework-account` 服务、SIM 协议、grant schema、生命周期 Remote，以及新增的滑块与欢迎页界面。
+- 灰色 `external`：MobileWork 后端、网关、手机与延后的 moma LLM 方案，均不属于 DSH 代码。虚线边表示本变更不把已提交的 token 接入任何请求认证 seam。
+
 ### Integration contract
 
 dsh 必须满足以下后端契约，取自 MobileWork 2026.2.4-34。所有 URL 由配置的 `baseUrl` 派生，每个请求超时 15s。
@@ -110,11 +184,26 @@ sequenceDiagram
 
 新服务遵循 Service 类默认导出约定。添加后运行 `pnpm run gen-tsconfig-paths`。`llm-mobilework-account`、`deepseek-auth` 改造、封闭联合消费方更新与模型目录工作均不在本方案内，属于后续 moma LLM 方案。
 
+### 模块改动汇总
+
+| 模块 | 改动点 | 支撑的功能点 |
+|---|---|---|
+| `@deepseek-ai/dsh-mobilework-account`（新增） | Host 服务，namespace `mobilework`；以 `mobilework-account/default` 为 key、`sim` 为 method 注册 `registerFlow`；七个 `@Remote` 方法（`getState`、`startSimSignIn`、`cancelSimSignIn`、`probeSession`、`getRemainTokenCount`、`getUsagePageUrl`、`signOut`）；v1 grant 带可选已接受 `authorization`；`SimProtocolError`、256 KB 响应上限、push/`4006`/poll/finish/ping/logout/balance/oauth-code/usage 端点；14 个校验过的配置字段；类 CAS 的 `clearGrantIfCurrent(token)` | SIM 默认登录全链路、会话生命周期、身份互斥，且 token 与滑块答案不进 renderer |
+| `@deepseek-ai/dsh-deepseek-account` | `startSignIn` 检查配置驱动的 `conflictingCredentialKeys`；`SignInErrorCode` 增加 `conflict` | DeepSeek 侧的反向互斥，且不依赖 MobileWork 模块 |
+| `@deepseek-ai/dsh-api-remotes` | 导入并挂载 `mobileworkRemote`，re-export 其类型 | 所有客户端获得类型化 `ctx.remote.mobilework` |
+| `packages/bundle/base` | 新增 `mobilework-account` 插件行，配置由环境变量注入；新增裸插件依赖 | 所有已发布 profile 默认挂载 SIM |
+| `apps/desktop` | `welcome-sim.ts` 统一拥有 SIM IPC 通道、后端接口与操作；`completeSimSignIn: enterWorkspace`；`WelcomePage` 的 `sim` 页复用 `sim-ui.ts` 叶子导出；八语新增 `welcomeSimSignIn` | 工作区前完成 SIM 登录，SIM 接线内聚在单一模块 |
+| `@deepseek-ai/dsh-client-ui-settings-account` | `mobilework.ts` 统一拥有 Remote 访问、恢复/探活/过期、余额在途合并与 SIM 操作，仅通过快照 patch 与插件交互；`sim-ui.ts` 作为 `SimSlider` 与字典的叶子导出；`simBalanceUnit` 归 locale 所有；账号插件保持薄消费方 | 设置页登录入口、侧栏身份与余额、过期身份重置，且 DeepSeek 流程不内嵌 MobileWork 行为 |
+| `@deepseek-ai/dsh-client-ui-primitives` | `Menu.header` 插槽，在滚动区之上渲染 | 账户卡片固定在菜单行上方 |
+| `@deepseek-ai/dsh-liveshare` | 七个 `mobilework/*` 端点归类 `owner-only` | 新 Remote 的权限边界 |
+| 生成器、目录与文档 | `api-catalog.ts`、subsystem 页面、配置目录、文档图、README 白名单、包清单与升级指南 | 新服务可被发现，默认组合变更可审计 |
+| 构建支撑 | `tsconfig.base.json` 路径、`tsconfig.host.json` 引用、`pnpm-lock.yaml` link 条目、各包依赖 | source plane 解析与 Host 编译 |
+
 ### Desktop welcome sign-in
 
 Desktop 工作区已通过 `@dsh/default` 挂载 SIM 服务和账号 UI，`dshDesktop` 在工作区内也能访问同一套 Remote namespace。Desktop 独有的缺口是工作区之前的欢迎窗口：它的 renderer 与 IPC 桥和账号设置页相互独立。方案是在欢迎入口页增加 SIM 入口，并新增独立 SIM 页面，复用 `ui-settings-account` 的 `SimSlider` 与账号语言字典。欢迎页沿用与设置弹窗一致的交互契约：手机号输入、释放滑块发起验证、登录按钮 60 秒读秒、手动重试、红色拒绝横条，以及成功后进入工作区。
 
-欢迎 IPC 增加 state/start/cancel/complete 通道；欢迎后端通过既有通用 `invoke` 转发到 `mobilework/getState`、`mobilework/startSimSignIn`、`mobilework/cancelSimSignIn` 与 `mobilework/signOut`。主进程提供 `completeSimSignIn` 操作调用 `enterWorkspace`，并在欢迎窗口未进入工作区就关闭时取消仍在途的 SIM 尝试。Desktop Host 配置继续通过 `OIDC_BASE_URL`、`MOBILEWORK_SIM_CLIENT_ID`、`MOBILEWORK_PRODUCT_VERSION` 由环境注入，与 Web 一致；renderer 不硬编码凭据或后端地址。
+欢迎 IPC 增加 state/start/cancel/complete 通道；欢迎后端通过既有通用 `invoke` 把 state/start/cancel 转发到 `mobilework/getState`、`mobilework/startSimSignIn` 与 `mobilework/cancelSimSignIn`。`complete` 通道由主进程本地处理：`completeSimSignIn` 调用 `enterWorkspace`，不调用 `mobilework/signOut`。欢迎窗口未进入工作区就关闭时，取消仍在途的 SIM 尝试。Desktop Host 配置继续通过 `OIDC_BASE_URL`、`MOBILEWORK_SIM_CLIENT_ID`、`MOBILEWORK_PRODUCT_VERSION` 由环境注入，与 Web 一致；renderer 不硬编码凭据或后端地址。
 
 ### Authorization flow in dsh
 
@@ -174,6 +263,7 @@ SIM 弹窗是设置对话框里唯一的登录界面：没有 DeepSeek 账号按
 
 ## Acceptance criteria
 
+- 整体架构图保留 `existing`/`modified`/`new`/`external` 验收标记，且中英文版本使用逐字一致的 Mermaid 代码块。
 - SIM 尝试能处理推送 `302`、推送 `4006`、轮询 `302` 后 `200`、明确拒绝码、超时、取消和瞬时网络错误；取消时不创建会话。
 - 归一后的 token 只在 `mobilework-account/default` 下以合法 v1 grant 提交，DeepSeek grant 不受影响。
 - `ctx.authorization.begin()` 不传 method 时选中 `sim`，UI 默认打开 SIM 页签，主登录动作启动 SIM 尝试。

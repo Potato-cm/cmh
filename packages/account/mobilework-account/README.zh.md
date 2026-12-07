@@ -11,7 +11,7 @@ kind: "package-reference"
 
 本服务拥有 MobileWork 的默认登录路径。它在 `mobilework-account/default` 下注册 `sim` 授权流程：向手机推送确认，轮询到手机确认或超时，校验用户档案与安装包合法性，最后通过 `ctx.credentials` 提交 v1 grant。
 
-该 token 是 MobileWork/九天凭据，不是 DeepSeek 凭据，绝不会写入 `deepseek-account-platform/default`。`mobilework` Remote namespace 暴露 `startSimSignIn`、`cancelSimSignIn`、`getState` 和 `signOut`；token、完整手机号和滑块答案都不会离开 Host。
+该 token 是 MobileWork/九天凭据，不是 DeepSeek 凭据，绝不会写入 `deepseek-account-platform/default`。`mobilework` Remote namespace 暴露 `getState`、`startSimSignIn`、`cancelSimSignIn`、`probeSession`、`getRemainTokenCount`、`getUsagePageUrl` 和 `signOut`；token、完整手机号和滑块答案都不会离开 Host。
 
 ## 目录
 
