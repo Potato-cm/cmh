@@ -58,7 +58,7 @@ sequenceDiagram
         H-->>C: slider challenge
         U->>C: Release slider
         C->>H: startSimSignIn(phone, ant, dog)
-        Note over C: Login button counts down 60s; a later click retries manually
+        Note over C: Login button counts down 60s, a later click retries manually
         H->>B: POST /www/auth/login/sim {cat, ant, dog}
         B-->>H: 302 state
     else push accepted
@@ -99,8 +99,12 @@ sequenceDiagram
 
 | 区域 | 文件 | 改造 |
 |---|---|---|
-| 新增服务 | `packages/account/mobilework-account/package.json`、`tsconfig.json`、`src/config.ts`、`src/types.ts`、`src/protocol.ts`、`src/index.ts` | 拥有 SIM 协议、grant payload 与 Remote 状态 |
-| 默认组合 | `packages/bundle/base/cordis.patch.yml`、`packages/bundle/base/package.json` | 挂载服务，使所有已发布 profile 获得 SIM |
+| 新增服务 | `packages/account/mobilework-account/package.json`、`tsconfig.json`、`src/config.ts`、`src/types.ts`、`src/protocol.ts`、`src/index.ts` | 拥有 SIM 协议、grant payload、Remote 状态、探活、登出、余额与用量页 URL |
+| 账户生命周期协议 | `src/protocol.ts`、`tests/sim.spec.ts` | `probeSession`、`remoteLogout`、`getRemainTokenCount`、`getUsagePageUrl`，带各自超时 |
+| 账户 UI | `ui-settings-account/src/client/{AccountMenu.tsx,AccountMenu.module.css,formatBalance.ts,sim-contract.ts,index.ts,locales.ts}`、`tests/{account,sign-in-dialog}.client.spec.tsx` | 余额卡片、`万Token` 格式化、刷新、用量页跳转、本地化失败文案 |
+| 菜单表面 | `ui-primitives/src/client/{Menu.tsx,Menu.module.css}` | 新增 `header` 插槽，将账户卡片固定在滚动菜单行之上 |
+| Liveshare 策略 | `experimental/liveshare/src/endpoint-classification.ts` | 将三个新增 `mobilework/*` 端点归类为 `owner-only` |
+| 默认组合 | `packages/bundle/base/cordis.patch.yml`、`packages/bundle/base/package.json` | 挂载服务使所有已发布 profile 获得 SIM，并注入 `oidcClientId` |
 | 设置页 UI | `packages/client/ui-settings-account/src/client/index.ts`、`SignInDialog.tsx`、`SimSlider.tsx`、`SignInDialog.module.css`、`AccountAvatar.tsx`、`AccountMenu.tsx`、`AccountSection.tsx`、`locales.ts`、`locales/onboarding.ts`、`AccountOnboarding.tsx` | 增加 SIM 弹窗、手机号输入、可见天爱滑块、按钮读秒、红色拒绝提示条、侧栏身份与启动恢复；从 SIM 弹窗移除 DeepSeek 账号按钮 |
 | 路径与文档 | `tsconfig.base.json`、`docs/capability-seams.md`、subsystem 页、包 README、upgrade guide | 重新生成路径，记录新 seam 与默认组合变更 |
 
@@ -120,13 +124,13 @@ grant payload 为 `{ version: 1, token, issuer, user? }`，使用独立 zod sche
 
 ### Account lifecycle and balance
 
-会话保活使用 `GET ${OIDC_BASE_URL}/gm/client/ping`，携带与档案接口相同的 Authorization 候选和 `X-MW-Version`。新增 Remote `probeSession()`：业务码 `200` 返回 `active`，HTTP `401/403` 或非成功业务码返回 `expired`，网络错误或 `5xx` 返回 `unknown`。只有 `expired` 清除本地 grant 与已发布身份；`unknown` 保留会话，避免短暂后端故障销毁可用凭据。启动恢复身份时先探活再发布 `mobileworkUser`；`sessionProbeIntervalMs` 作为可配置字段控制应用运行期间周期探活，`sessionProbeTimeoutMs` 与 `logoutTimeoutMs` 也必须是经过校验的配置字段，而不是插件内硬编码常量。
+会话保活使用 `GET ${OIDC_BASE_URL}/gm/client/ping`，携带 `X-MW-Version` 与 `finishLogin()` 接受的那个 Authorization 候选。被接受的候选必须随 grant 一起保存（或从 `token`/`tokenHead` 重新推导），供 `probeSession()`、`getRemainTokenCount()`、`getUsagePageUrl()` 和 `remoteLogout()` 复用；仅写死 `Bearer <token>` 不够，因为登录阶段有意接受原始与组合形态的请求头。新增 Remote `probeSession()`：业务码 `200` 返回 `active`，HTTP `401/403` 或非成功业务码返回 `expired`，网络错误或 `5xx` 返回 `unknown`。只有 `expired` 清除本地 grant；`unknown` 保留会话，避免短暂后端故障销毁可用凭据。周期探活清除 grant 后必须让 renderer 能观察到变化，从而清除 `AccountSnapshot.mobileworkUser`、`mobileworkBalance` 与 `mobileworkBalanceStatus` 并显示登录提示。客户端订阅已被转发的 `credentials/record-updated` Remote 事件并重新读取 `mobilework.getState()`；用户身份缺失时清空这三个快照字段与余额卡片。显式 `probeSession()` RPC 返回 `expired` 时采用同样的前端清理。没有该观察机制时，侧栏会保留过期登录态直到整页刷新。启动恢复先从 `getState()` 发布 `mobileworkUser`，再触发一次性 `probeSession()`；返回 `expired` 时走与周期探活相同的过期路径。`sessionProbeIntervalMs` 作为可配置字段控制应用运行期间周期探活，`sessionProbeTimeoutMs`、`logoutTimeoutMs` 与 `balanceTimeoutMs` 也必须是经过校验的配置字段，而不是插件内硬编码常量。
 
 登出在现有本地 `signOut()` 删除 `mobilework-account/default` 之前，best-effort 调用 `GET ${OIDC_BASE_URL}/gm/user/logout?access_token=<access token>` 做服务端失效。远端失败、超时或非 2xx 都不能阻断本地清理。完整 URL 与 token 不进入日志，只记录脱敏状态或错误类别。Web 与 Desktop 继续调用同一个 `mobilework/signOut` RPC，因此这是 Host 行为增强，不改变 renderer 契约。
 
-余额使用 `POST ${origin}/mw2yunxi/tokensmgr/api/tokensCheck/getRemainTokenCount`，带 `Authorization: Bearer <token>`、`Accept: application/json`、`Content-Type: application/json`，body 为 `{}`。新增 Remote `getRemainTokenCount()`：只接受业务码 `200`，从 `data` 解析有限数字或数字字符串，数据缺失或请求失败时返回 `null`，不把异常抛进 renderer。UI 将返回值除以 `10000`，保留两位小数并加千分位，与 MobileWork 的 `万Token` 展示一致；请求超时使用可配置的 `balanceTimeoutMs`。
+余额使用 `POST ${origin}/mw2yunxi/tokensmgr/api/tokensCheck/getRemainTokenCount`，带 `Authorization: Bearer <token>`、`Accept: application/json`、`Content-Type: application/json`，body 为 `{}`。新增 Remote `getRemainTokenCount()`：只接受业务码 `200`，从 `data` 解析有限数字或数字字符串，返回 client-safe 判别联合且不把异常抛进 renderer：有效响应返回 `{ ok: true, balance: number | null }`（只有 `data` 缺失或非数字时 `balance: null`），传输或业务失败返回 `{ ok: false, error: string }`。renderer 在 `ok: false` 时显示“余额不可用”文案，刷新按钮保持可用。UI 将返回值除以 `10000`，保留两位小数并加千分位，与 MobileWork 的 `万Token` 展示一致；请求超时使用可配置的 `balanceTimeoutMs`。
 
-用量页跳转先调用 `POST ${OIDC_BASE_URL}/gm/oauth/code`，携带 PKCE 字段（`response_type`、`client_id`、`state`、`nonce`、`target: WEB`、`code_challenge`、`code_challenge_method: S256`，以及可选 `redirect_uri`），再拼接 `${origin}/mw2yunxi/bbsweb/#/agentCenter/myUsage?state=...&code_verifier=...&code=...&grant_type=...&platform=mobilework`。新增 Remote `getUsagePageUrl()` 只返回 URL，不负责打开；Web 通过现有浏览器打开 primitive 打开，Desktop 通过主进程外链 seam 打开。`oidcClientId` 是显式配置字段，优先 `MOBILEWORK_OIDC_CLIENT_ID`，可文档化回落 `MOBILEWORK_SIM_CLIENT_ID`。
+用量页跳转先调用 `POST ${OIDC_BASE_URL}/gm/oauth/code`，携带 PKCE 字段（`response_type`、`client_id`、`state`、`nonce`、`target: WEB`、`code_challenge`、`code_challenge_method: S256`，以及可选 `redirect_uri`）。后端响应只返回 `code`、`grant_type` 和 `state`，**不返回** `code_verifier`；`code_verifier` 必须是本地生成的 PKCE verifier，其 SHA-256 已作为 `code_challenge` 发送。Remote 拼接 `${origin}/mw2yunxi/bbsweb/#/agentCenter/myUsage?state=...&code_verifier=...&code=...&grant_type=...&platform=mobilework`，缺少 `code`/`state`/`grant_type` 视为无效响应。新增 Remote `getUsagePageUrl()` 只返回 URL，不负责打开。Web 在点击处理器中同步打开空白窗口（`await` 之后再 `window.open` 会被浏览器拦截），写入返回的 URL 到 `popup.location.href`，清空 `popup.opener`，失败时用本地化 toast 关闭并提示；Desktop 保留主进程外链 seam。`oidcClientId` 是显式配置字段，优先 `MOBILEWORK_OIDC_CLIENT_ID`，可文档化回落 `MOBILEWORK_SIM_CLIENT_ID`。
 
 `AccountSnapshot` 增加 `mobileworkBalance` 与 `mobileworkBalanceStatus`。左下角“更多”菜单顶部展示账户卡片：姓氏头像、登录名、带刷新动作的余额行，以及点击后跳转用量页的余额数值。余额失败显示本地化不可用状态，不影响登出和其他菜单操作。
 
@@ -136,15 +140,15 @@ grant payload 为 `{ version: 1, token, issuer, user? }`，使用独立 zod sche
 
 ### Default login UI in dsh
 
-Host 服务暴露自己的 namespace 下的 Remote 方法 `startSimSignIn`、`cancelSimSignIn`、`getState` 和 `signOut`；客户端每次调用时从 `getState()` 读取最新尝试状态。`startSimSignIn` 提交手机号，首次返回滑块挑战，重试时接受 `ant`/`dogJson`，并轮询到终态。跨插件的 `accountSignIn.open()` 也默认打开 SIM。视图使用服务的 `MobileworkView` 投影，新增文案进入 `src/client/locales.ts` 的全部八种字典并配对 README 元数据。
+Host 服务暴露自己的 namespace 下的 Remote 方法 `startSimSignIn`、`cancelSimSignIn`、`getState`、`signOut`、`probeSession`、`getRemainTokenCount` 和 `getUsagePageUrl`；客户端每次调用时从 `getState()` 读取最新尝试状态。`startSimSignIn` 提交手机号，首次返回滑块挑战，重试时接受 `ant`/`dogJson`，并轮询到终态。跨插件的 `accountSignIn.open()` 也默认打开 SIM。视图使用服务的 `MobileworkView` 投影，新增文案进入 `src/client/locales.ts` 的全部八种字典并配对 README 元数据。
 
 SIM 弹窗是设置对话框里唯一的登录界面：没有 DeepSeek 账号按钮，主按钮文案为“登录”。输入手机号后先发起推送；后端返回 `4006` 时，`SimSlider.tsx` 在图形下方用独立轨道展示滑块。释放鼠标即计算 `ant` id 与 `dog` 轨迹，并立刻携带挑战调用 `startSimSignIn`。手机验证随即开始，主按钮进入 60 秒读秒；读秒结束后按钮恢复为可用的“登录”，等待用户手动点击，不会自动重试。后端拒绝时以红色横条展示脱敏后的后端 message。
 
-登录成功后弹窗立即关闭并返回主页面。客户端把返回的 `MobileworkView.user` 写入 `AccountSnapshot.mobileworkUser`；左下角“更多”显示 `realName` 或 `userName`，头像使用该名字的第一个字。弹窗内部不再渲染成功信息区。启动时客户端调用 `mobilework.getState()`，从 Host 已保存的 grant 恢复 `mobileworkUser`，所以浏览器刷新后仍保持可见登录态；`signOut()` 同时清理快照与 Host grant。设置页侧栏不再渲染远端 `ConnectionIndicator` 的“重新连接中”提示。
+登录成功后弹窗立即关闭并返回主页面。客户端把返回的 `MobileworkView.user` 写入 `AccountSnapshot.mobileworkUser`；左下角“更多”显示 `realName` 或 `userName`，头像使用该名字的第一个字。弹窗内部不再渲染成功信息区。启动时客户端调用 `mobilework.getState()`，从 Host 已保存的 grant 恢复 `mobileworkUser`，所以浏览器刷新后仍保持可见登录态。只有 MobileWork 身份时，“登出”调用 `mobilework.signOut()` 并同时清理快照与 Host grant。DeepSeek 与 MobileWork 两种 grant 并存时，必须在实现前明确单个“登出”动作移除哪个身份（或两个都移除），并让当前的 `profileLabel ?? mobileworkLabel` 回退逻辑有对应决策与验收用例。设置页侧栏不再渲染远端 `ConnectionIndicator` 的“重新连接中”提示。
 
 ### Composition and configuration in dsh
 
-服务插件挂载到 `packages/bundle/base/cordis.patch.yml`，其裸插件名加入 `packages/bundle/base/package.json` 的 dependencies，因此 `acp`、`web`、`headless`、`sdk` profile 都默认获得 SIM。不需要可选 bundle 或 product-policy 例外。改变默认组合是外部可感知变更，需要在同一变更中提供 upgrade guide。部署可变项都是来自 `cordis.yml` 的校验后插件配置字段：`baseUrl`、`clientId`、`clientType`、`clientVersion`、`pollIntervalMs`、`waitTimeoutMs`、`requestTimeoutMs` 和 `packageLegitimacyEnforce`。`sim` 是固定的产品默认值，不是可调项。
+服务插件挂载到 `packages/bundle/base/cordis.patch.yml`，其裸插件名加入 `packages/bundle/base/package.json` 的 dependencies，因此 `acp`、`web`、`headless`、`sdk` profile 都默认获得 SIM。不需要可选 bundle 或 product-policy 例外。改变默认组合是外部可感知变更，需要在同一变更中提供 upgrade guide。部署可变项都是来自 `cordis.yml` 的校验后插件配置字段：`baseUrl`、`clientId`、`clientType`、`clientVersion`、`pollIntervalMs`、`waitTimeoutMs`、`requestTimeoutMs`、`packageLegitimacyEnforce`、`oidcClientId`、`usageRedirectUri`、`sessionProbeIntervalMs`、`sessionProbeTimeoutMs`、`logoutTimeoutMs` 和 `balanceTimeoutMs`。`oidcClientId` 优先 `MOBILEWORK_OIDC_CLIENT_ID`，回落 `MOBILEWORK_SIM_CLIENT_ID`；缺失时用量页 RPC 明确报错。`sim` 是固定的产品默认值，不是可调项。
 
 ### Session and verification in dsh
 
@@ -177,9 +181,11 @@ SIM 弹窗是设置对话框里唯一的登录界面：没有 DeepSeek 账号按
 - 登录成功后关闭弹窗，并在“更多”显示登录名字与首字头像；浏览器刷新后通过 `mobilework.getState()` 仍保持可见登录态；`signOut()` 同时清理快照与 Host grant。
 - 合法性校验复用已接受的 Authorization，后端 `5xx` 作为服务不可用放行，明确拒绝仍阻断；设置页侧栏不再渲染重新连接提示。
 - Desktop 欢迎页在工作区之前提供同样的 SIM 流程，复用滑块组件与账号语言字典，通过 Welcome IPC 转发 state/start/cancel/complete，成功后进入工作区，并在启动时把已有 MobileWork grant 视为已登录。
-- 启动与周期 `probeSession()` 区分 `active`、`expired`、`unknown`；只有 `expired` 清除 grant，`unknown` 保留会话。
-- `signOut()` 调用 best-effort 远端登出且不记录 token，并始终删除本地 grant；余额与用量页 URL 留在 Host，不向 renderer 暴露 token。
-- “更多”账户卡片显示本地化的 `万Token` 余额、支持刷新，点击余额打开配置的“我的用量”页面。
+- 启动与周期 `probeSession()` 区分 `active`、`expired`、`unknown`；只有 `expired` 清除 grant，`unknown` 保留会话。`expired` 时删除 grant，`credentials/record-updated` 监听器让 renderer 清除 `mobileworkUser`、`mobileworkBalance`、`mobileworkBalanceStatus` 并显示登录提示。
+- 保活、余额、用量页 URL 与登出请求复用登录时被接受的 Authorization 候选；仅写死 `Bearer <token>` 不够。
+- `signOut()` 调用 best-effort 远端登出且不记录 token，并始终删除本地 grant；余额与用量页 URL 留在 Host，不向 renderer 暴露 token。DeepSeek 与 MobileWork grant 并存时，文档化的登出身份策略要有验收用例覆盖。
+- 用量页 `code_verifier` 来自本地生成的 PKCE verifier，绝不取自 `/gm/oauth/code` 响应；Web 在点击处理器中同步分配弹窗，避免被浏览器拦截。
+- “更多”账户卡片显示本地化的 `万Token` 余额、支持刷新，点击余额打开配置的“我的用量”页面；`ok: false` 显示不可用文案且刷新按钮保持可用。
 
 ## Risks
 

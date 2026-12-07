@@ -345,7 +345,10 @@ it('rejects a flow without an attempt and invalid stored state', async () => {
 
 it('probes session liveness and clears only explicitly expired grants', async () => {
   const signal = AbortSignal.any([])
-  mockFetch(() => envelope(200, null))
+  mockFetch((_url, init) => {
+    expect(init?.headers).toMatchObject({ Authorization: 'Bearer token', 'Cache-Control': 'no-cache' })
+    return envelope(200, null)
+  })
   expect(await probeSession(config(), 'token', signal)).toBe('active')
   mockFetch(() => new Response('', { status: 401 }))
   expect(await probeSession(config(), 'token', signal)).toBe('expired')
@@ -356,6 +359,23 @@ it('probes session liveness and clears only explicitly expired grants', async ()
   const stored = await fixture({}, { kind: 'grant', payload: { version: 1, token: 'token', issuer: 'https://mw.example/rbac/api' } })
   expect(await stored.account.probeSession()).toBe('expired')
   expect(await stored.ctx.credentials.readRecord(KEY)).toBeUndefined()
+})
+
+it('keeps a newer grant when an in-flight expired probe targets an older token', async () => {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  mockFetch(async (url) => {
+    if (url.endsWith('/gm/client/ping')) await gate
+    return url.endsWith('/gm/client/ping') ? new Response('', { status: 401 }) : envelope(200, null)
+  })
+  const stored = await fixture({}, { kind: 'grant', payload: { version: 1, token: 'old-token', issuer: 'https://mw.example/rbac/api' } })
+  const probe = stored.account.probeSession()
+  await stored.ctx.credentials.modifyRecord(KEY, () => Promise.resolve({
+    kind: 'grant', payload: { version: 1, token: 'new-token', issuer: 'https://mw.example/rbac/api' },
+  }))
+  release()
+  expect(await probe).toBe('expired')
+  expect(await stored.ctx.credentials.readRecord(KEY)).toMatchObject({ payload: { token: 'new-token' } })
 })
 
 it('calls remote logout best-effort and always clears the local grant', async () => {
@@ -377,9 +397,15 @@ it('parses balance values and builds the authenticated usage page URL', async ()
   mockFetch(url => url.endsWith('getRemainTokenCount') ? envelope(500, null) : envelope(200, null))
   expect(await getRemainTokenCount(config(), 'token', signal)).toEqual({ ok: false, error: 'balance request failed' })
 
-  mockFetch(url => url.endsWith('/gm/oauth/code')
-    ? envelope(200, { state: 's', code: 'c', grant_type: 'authorization_code' })
-    : envelope(200, null))
+  let sentState = ''
+  mockFetch((url, init) => {
+    if (url.endsWith('/gm/oauth/code')) {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { state: string }
+      sentState = body.state
+      return envelope(200, { state: 'server-echo', code: 'c', grant_type: 'authorization_code' })
+    }
+    return envelope(200, null)
+  })
   const result = await getUsagePageUrl(config({ oidcClientId: 'oidc' }), 'token', signal)
   expect(result.ok).toBe(true)
   if (!result.ok) return
@@ -389,4 +415,8 @@ it('parses balance values and builds the authenticated usage page URL', async ()
   const query = new URLSearchParams(url.hash.slice(url.hash.indexOf('?') + 1))
   expect(query.get('platform')).toBe('mobilework')
   expect(query.get('code')).toBe('c')
+  expect(sentState).not.toBe('')
+  expect(query.get('state')).toBe(sentState)
+  expect(query.get('state')).not.toBe('server-echo')
+  expect(query.get('code_verifier')).not.toBe('')
 })

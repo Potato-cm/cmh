@@ -103,6 +103,12 @@ export function apply(ctx: Context): void {
     }).catch(() => undefined)
     return () => { disposed = true }
   }, 'account: restore MobileWork identity')
+  ctx.effect(() => ctx.remote.$on('credentials/record-updated', () => {
+    void ctx.remote.mobilework.getState().then((result) => {
+      if (!result.ok || result.value.user !== undefined) return
+      publish({ ...snapshot, mobileworkUser: undefined, mobileworkBalance: undefined, mobileworkBalanceStatus: undefined })
+    }).catch(() => undefined)
+  }), 'account: clear MobileWork identity on expiry')
   const avatar = new AccountAvatarLoader((value) => { publish({ ...snapshot, avatar: value }) })
   ctx.effect(() => () => { avatar.dispose() }, 'account: profile picture lifetime')
   /** @param locale - requested language. @returns client metadata with the current timezone. */

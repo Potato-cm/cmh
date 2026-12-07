@@ -239,6 +239,23 @@ export class MobileworkAccount extends TypertRemoteService {
     return parsed.success ? parsed.data.token : undefined
   }
 
+  /** Clear the grant only when the stored token still matches the probed token.
+   * The token is the generation marker: a concurrent sign-in commits a different
+   * token, so an in-flight expired probe must not delete the newer grant.
+   * @param probedToken - token the liveness result was computed against.
+   * @returns whether the grant was actually removed.
+   */
+  private async clearGrantIfCurrent(probedToken: string): Promise<boolean> {
+    const record = await this.host.credentials.readRecord(KEY)
+    if (record?.kind !== 'grant') return false
+    const parsed = grant.safeParse(record.payload)
+    if (!parsed.success || parsed.data.token !== probedToken) return false
+    await this.host.credentials.deleteRecord(KEY)
+    this.lastView = null
+    return true
+  }
+
+  /** Clear the grant unconditionally for an explicit user sign-out. */
   private async clearGrant(): Promise<void> {
     const record = await this.host.credentials.readRecord(KEY)
     if (record !== undefined) await this.host.credentials.deleteRecord(KEY)
@@ -253,7 +270,7 @@ export class MobileworkAccount extends TypertRemoteService {
     const token = await this.readAccessToken()
     if (token === undefined) return 'expired'
     const status = await probeSession(this.config, token, AbortSignal.any([]))
-    if (status === 'expired') await this.clearGrant()
+    if (status === 'expired') await this.clearGrantIfCurrent(token)
     return status
   }
 

@@ -324,7 +324,7 @@ export async function probeSession(config: ResolvedConfig, token: string, signal
   try {
     response = await fetch(`${config.baseUrl}/gm/client/ping`, {
       method: 'GET',
-      headers: { Authorization: `${BEARER}${token}` },
+      headers: { Authorization: `${BEARER}${token}`, 'Cache-Control': 'no-cache' },
       signal: requestSignal(signal, config.sessionProbeTimeoutMs),
       redirect: 'error',
     })
@@ -420,7 +420,7 @@ export async function getUsagePageUrl(config: ResolvedConfig, token: string, sig
       return { ok: false, error: 'WEB authorization response is invalid' }
     }
     const query = new URLSearchParams({
-      state: record.state as string,
+      state,
       code_verifier: verifier,
       code: record.code as string,
       grant_type: record.grant_type as string,
