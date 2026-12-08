@@ -8,6 +8,8 @@ Plugin management and native recovery follow the [shared Web wrapper decision](2
 
 Desktop uses Electron as its Node runtime under the [current runtime reference](../../../../apps/desktop/README.md); other decisions in this note remain applicable.
 
+The [Linux x64 target decision](2026-12-07-linux-x64-desktop-packaging.md) extends the fixed target list on the available UOS x64 runner. It partially supersedes this note's target list and signed-artifact qualification for Linux release builds; macOS and Windows decisions remain unchanged.
+
 ## Problem
 
 DeepSeek Harness needs an Electron desktop application that reuses the Web UI, works without system Node.js or pnpm, installs dsh and desktop plugins through an application-bundled pnpm, and updates the complete desktop release through one user-facing flow.

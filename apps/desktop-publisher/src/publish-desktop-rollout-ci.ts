@@ -17,7 +17,7 @@ import { desktopWebsiteInstallerUrl } from './desktop-auto-update-environment.mj
 const routeSchema = z.object({
   runId: z.string().regex(/^[1-9]\d*$/u), attempt: z.string().regex(/^[1-9]\d*$/u),
   commit: z.string().regex(/^[a-f0-9]{40}$/u), sourceRef: z.string(), runnerName: z.string(), runnerLabel: z.string(),
-  target: z.enum(['mac-arm64', 'mac-x64', 'win-x64']), channel: z.enum(['nightly', 'stable']),
+  target: z.enum(['mac-arm64', 'mac-x64', 'win-x64', 'linux-x64']), channel: z.enum(['nightly', 'stable']),
   preset: z.enum(['test', 'production']),
 })
 
@@ -74,13 +74,14 @@ export async function prepareDesktopRolloutCi(env: NodeJS.ProcessEnv) {
     if (source[field] !== route[field]) throw new Error('desktop rollout: route differs from retained package')
   }
   if (source.repository !== env.GITHUB_REPOSITORY
-    || source.qualification !== (source.target === 'win-x64' ? 'signed' : 'notarized')) {
+    || source.qualification !== (source.target === 'win-x64' ? 'signed' : source.target === 'linux-x64' ? 'verified' : 'notarized')) {
     throw new Error('desktop rollout: repository or release qualification mismatch')
   }
   const config = await readDesktopPublishConfig(z.string().parse(env.DSH_PACKAGING_CONFIG_DIR), source.preset)
   const zoneId = website ? requireDesktopEdgeOneZoneId(config) : undefined
   if (website) {
-    const installerFilename = `deepseek-harness-${source.version}-${source.target}.${source.target === 'win-x64' ? 'exe' : 'dmg'}`
+    const installerExtension = source.target === 'win-x64' ? 'exe' : source.target === 'linux-x64' ? 'AppImage' : 'dmg'
+    const installerFilename = `deepseek-harness-${source.version}-${source.target}.${installerExtension}`
     if (!manifest.files.some(file => file.name === installerFilename)) {
       throw new Error('desktop rollout: selected installer is absent from build manifest')
     }

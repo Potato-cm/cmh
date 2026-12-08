@@ -75,6 +75,18 @@ it('allows repository branch packages for test but rejects them for production',
   expect(() => resolveDesktopPublishRoute('owner/repo', f.run, { source: f.source }, f.jobs, f.routes)).toThrow(/Production source/u)
 })
 
+it('routes verified Linux packages through the Linux workflow', () => {
+  const f = fixture()
+  f.run.path = '.github/workflows/linux-x64-package.yml'
+  f.source.target = 'linux-x64'
+  f.source.qualification = 'verified'
+  const routes = { mini: { label: 'dsh-mini', target: 'linux-x64' } }
+  expect(resolveDesktopPublishRoute('owner/repo', f.run, { source: f.source }, f.jobs, routes))
+    .toMatchObject({ target: 'linux-x64', runnerLabel: 'dsh-mini' })
+  f.source.qualification = 'notarized'
+  expect(() => resolveDesktopPublishRoute('owner/repo', f.run, { source: f.source }, f.jobs, routes)).toThrow(/does not match/u)
+})
+
 it('matches Intel artifacts to the Intel workflow on a machine serving both architectures', () => {
   const f = fixture()
   f.source.target = 'mac-x64'

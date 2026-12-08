@@ -110,8 +110,9 @@ describe('desktop auto-update environment', () => {
     expect(() => resolveDesktopAutoUpdateEnvironment({
       DSH_DESKTOP_AUTO_UPDATE_ENV: 'staging',
     })).toThrow(/test.*production/u)
-    expect(() => resolveDesktopAutoUpdateTarget('linux', 'x64')).toThrow(/unsupported target/u)
-    expect(() => desktopBuildRecordFilename('linux-x64' as 'mac-arm64')).toThrow(/unsupported target/u)
+    expect(resolveDesktopAutoUpdateTarget('linux', 'x64')).toBe('linux-x64')
+    expect(() => resolveDesktopAutoUpdateTarget('linux', 'arm64')).toThrow(/unsupported target/u)
+    expect(desktopBuildRecordFilename('linux-x64')).toBe('linux-x64-release.json')
   })
 
   it('uses stable metadata by default and nightly metadata when explicitly selected', () => {
@@ -120,6 +121,8 @@ describe('desktop auto-update environment', () => {
     expect(desktopUpdateMetadataFilename('1.2.3-beta.2', 'win32')).toBe('stable.yml')
     expect(desktopUpdateMetadataFilename('1.2.3', 'darwin', 'nightly')).toBe('nightly-mac.yml')
     expect(desktopUpdateMetadataFilename('1.2.3-beta.2', 'win32', 'nightly')).toBe('nightly.yml')
+    expect(desktopUpdateMetadataFilename('1.2.3', 'linux')).toBe('stable-linux.yml')
+    expect(desktopUpdateMetadataFilename('1.2.3', 'linux', 'nightly')).toBe('nightly-linux.yml')
     expect(resolveDesktopAutoUpdateConfig({
       DSH_DESKTOP_AUTO_UPDATE_ENV: 'production',
       DSH_DESKTOP_UPDATE_CHANNEL: 'nightly',
@@ -128,7 +131,7 @@ describe('desktop auto-update environment', () => {
       binaryKeyPrefix: 'dsh-desk/bin/win-x64',
     })
     expect(() => desktopUpdateMetadataFilename('not-semver', 'darwin')).toThrow(/invalid Desktop version/u)
-    expect(() => desktopUpdateMetadataFilename('1.2.3', 'linux')).toThrow(/unsupported metadata platform/u)
+    expect(() => desktopUpdateMetadataFilename('1.2.3', 'freebsd')).toThrow(/unsupported metadata platform/u)
   })
 })
 
@@ -136,6 +139,7 @@ it.each([
   ['mac-arm64', 'dsh-latest-macos-arm64.dmg'],
   ['mac-x64', 'dsh-latest-macos-x64.dmg'],
   ['win-x64', 'dsh-latest-windows-x64.exe'],
+  ['linux-x64', 'dsh-latest-linux-x64.AppImage'],
 ] as const)('uses the production origin for website target %s', (target, filename) => {
   expect(desktopWebsiteInstallerUrl(target)).toBe(`https://download.deepseek.com/desktop/${filename}`)
 })

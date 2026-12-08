@@ -1,0 +1,40 @@
+# Bilingual-pair consistency record for 2026-12-07-linux-x64-desktop-packaging.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-07-linux-x64-desktop-packaging.md
+/agent-note-add-a-linux-x64-desktop-release-target-from-the-available-uos-runner:
+  en: c5f09c7bde17a6ab
+  zh: 17f12bbe0cb2dcc1
+/agent-note-add-a-linux-x64-desktop-release-target-from-the-available-uos-runner/problem:
+  en: ea15e3f4e6c55e50
+  zh: c9c1a0e371e83f80
+/agent-note-add-a-linux-x64-desktop-release-target-from-the-available-uos-runner/decision:
+  en: e19258ade32873ae
+  zh: 993e73fb891d9c5e
+/agent-note-add-a-linux-x64-desktop-release-target-from-the-available-uos-runner/decision/compatibility-guardrails:
+  en: 71ef41eecf4ac0e7
+  zh: 8ba99c8b866837d5
+/agent-note-add-a-linux-x64-desktop-release-target-from-the-available-uos-runner/decision/target-and-host-plumbing:
+  en: 939f9a1a49b318fd
+  zh: 3adb388f85d6a4d9
+/agent-note-add-a-linux-x64-desktop-release-target-from-the-available-uos-runner/decision/artifact-and-qualification:
+  en: 6ccef217fb50c6ee
+  zh: a084923442e31971
+/agent-note-add-a-linux-x64-desktop-release-target-from-the-available-uos-runner/decision/payload-and-native-capabilities:
+  en: 3829bd657909eff0
+  zh: 04b78e3755ae6aa7
+/agent-note-add-a-linux-x64-desktop-release-target-from-the-available-uos-runner/decision/update-and-publication:
+  en: 7d110e95362a4967
+  zh: 0263fc8dc640fc44
+/agent-note-add-a-linux-x64-desktop-release-target-from-the-available-uos-runner/decision/change-inventory:
+  en: 7e1146e79be99594
+  zh: 3264817af55f5859
+/agent-note-add-a-linux-x64-desktop-release-target-from-the-available-uos-runner/decision/verification:
+  en: 242f7a3ccfc11862
+  zh: 2d3dc68dcb42bc29
+/agent-note-add-a-linux-x64-desktop-release-target-from-the-available-uos-runner/alternatives-considered:
+  en: bc310bef48c500de
+  zh: 27dd76746db8d74c
+/agent-note-add-a-linux-x64-desktop-release-target-from-the-available-uos-runner/consequences:
+  en: 89f27f2ce34c091e
+  zh: f232e05cc11b435d

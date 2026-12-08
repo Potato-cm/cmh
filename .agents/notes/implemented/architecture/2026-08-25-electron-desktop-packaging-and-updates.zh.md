@@ -8,6 +8,8 @@ Status: implemented
 
 Desktop 按[当前运行时参考](../../../../apps/desktop/README.zh.md)使用 Electron 作为 Node 运行时；本文其他决策仍然适用。
 
+[Linux x64 目标决策](2026-12-07-linux-x64-desktop-packaging.zh.md)在可用 UOS x64 runner 上扩展固定目标列表。它在 Linux 发布构建上部分取代本文的目标列表与已签名产物资质要求；macOS 与 Windows 决策保持不变。
+
 ## 问题
 
 DeepSeek Harness 需要一个复用 Web UI 的 Electron 桌面应用。该应用无需系统 Node.js 或 pnpm 即可工作，通过应用内置 pnpm 安装 dsh 与桌面插件，并通过一个面向用户的流程更新完整桌面发布。

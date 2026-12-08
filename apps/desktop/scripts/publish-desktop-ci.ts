@@ -19,7 +19,7 @@ import { desktopPublishQualificationError } from '@deepseek-ai/dsh-desktop-publi
 
 const routeSchema = z.object({ runId: z.string(), attempt: z.string(), commit: z.string(), runnerName: z.string(),
   sourceRef: z.string(), channel: z.enum(['nightly', 'stable']),
-  target: z.enum(['mac-arm64', 'mac-x64', 'win-x64']), preset: z.enum(['test', 'production']) })
+  target: z.enum(['mac-arm64', 'mac-x64', 'win-x64', 'linux-x64']), preset: z.enum(['test', 'production']) })
 
 function booleanEnv(env: NodeJS.ProcessEnv, name: string): boolean {
   const value = env[name]
@@ -79,7 +79,7 @@ export async function prepareDesktopPublication(
   }
   const diagnostic = desktopPublishQualificationError(source.qualification)
   if (diagnostic) throw new Error(diagnostic)
-  if (source.qualification !== (source.target === 'win-x64' ? 'signed' : 'notarized')) throw new Error('desktop publish: package qualification does not match its platform')
+  if (source.qualification !== (source.target === 'win-x64' ? 'signed' : source.target === 'linux-x64' ? 'verified' : 'notarized')) throw new Error('desktop publish: package qualification does not match its platform')
   const config = await readDesktopPublishConfig(env.DSH_PACKAGING_CONFIG_DIR!, source.preset)
   const directory = retainedDesktopPath(root, route.runId, route.attempt)
   const environment = source.preset === 'test'

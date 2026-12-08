@@ -201,7 +201,7 @@ export interface DesktopHostProcessOptions {
   /** Bundled pnpm entry and Node launcher directory, scoped to package operations. */
   readonly packageManager?: { readonly pnpm: string; readonly nodeBin: string }
   /** Absolute path of the receiver preinstalled by Desktop. */
-  readonly frameReceiverPath?: string
+  readonly frameReceiverPath?: string | undefined
   /** Receives the first unexpected child failure, including after readiness. */
   readonly onFailure?: ((error: Error) => void) | undefined
   /** Private credential updates for embedded Platform views. */

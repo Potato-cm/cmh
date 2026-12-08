@@ -17,14 +17,14 @@ const sourceSchema = z.strictObject({
   channel: z.enum(['nightly', 'stable']),
   runnerName: z.string().min(1),
   // Storage accepts every Desktop target; CI routing separately limits currently provisioned platforms.
-  target: z.enum(['mac-arm64', 'mac-x64', 'win-x64']),
+  target: z.enum(['mac-arm64', 'mac-x64', 'win-x64', 'linux-x64']),
   preset: z.enum(['test', 'production']),
   productVersion: z.string().min(1),
   version: z.string().min(1),
   testReleaseId: z.string().regex(/^[a-f0-9]{32}$/u).nullable(),
   // Older retained manifests carry this flag; manual publication does not depend on it.
   publishRequested: z.boolean().optional(),
-  qualification: z.enum(['signed', 'notarized', 'unsigned', 'unnotarized']),
+  qualification: z.enum(['signed', 'notarized', 'verified', 'unsigned', 'unnotarized']),
 }).refine(source => source.preset === 'test' || /^(?:master|dsh-v[0-9][0-9A-Za-z.-]*)$/u.test(source.sourceRef),
   'Production source must be master or dsh-v*')
 const manifestSchema = z.strictObject({

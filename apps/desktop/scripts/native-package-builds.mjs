@@ -24,12 +24,16 @@ const ENVIRONMENT_MARKER = '--- dsh native build environment ---'
  * Whether an addon's object header matches the packaged operating system and CPU.
  * @param {Buffer} bytes - Addon file contents.
  * @param {{ platform: string, arch: string }} target - Electron execution target.
- * @returns {boolean} True for a Mach-O 64 binary on macOS or a PE image on Windows of the target CPU.
+ * @returns {boolean} True for a Mach-O, PE, or ELF64 image of the target CPU.
  */
 export function matchingArchitecture(bytes, target) {
   if (target.platform === 'darwin') {
     return bytes.length >= 8 && bytes.readUInt32LE(0) === 0xfeedfacf
       && bytes.readUInt32LE(4) === (target.arch === 'arm64' ? 0x100000c : 0x1000007)
+  }
+  if (target.platform === 'linux') {
+    return bytes.length >= 20 && bytes.readUInt32LE(0) === 0x464c457f
+      && bytes[4] === 2 && bytes.readUInt16LE(18) === (target.arch === 'arm64' ? 183 : 62)
   }
   if (target.platform === 'win32' && bytes.length >= 64 && bytes.readUInt16LE(0) === 0x5a4d) {
     const offset = bytes.readUInt32LE(0x3c)

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import electron from 'electron'
 import { recordVerifiedVersions } from '../tests/updates/electron-updater/versions.mjs'
 
-if (!['win32', 'darwin'].includes(process.platform)) throw new Error('Qualification requires Windows or macOS')
+if (!['win32', 'darwin', 'linux'].includes(process.platform)) throw new Error('Qualification requires Windows, macOS, or Linux')
 if (process.argv.slice(2).some(arg => arg !== '--record')) throw new Error('Usage: test-update-channels.mjs [--record]')
 
 const root = await mkdtemp(join(tmpdir(), 'desktop-channel-'))

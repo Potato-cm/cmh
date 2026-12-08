@@ -29,6 +29,10 @@ function binaryFor(platform: string, arch: string): Buffer {
   if (platform === 'darwin') {
     binary.writeUInt32LE(0xfeedfacf, 0)
     binary.writeUInt32LE(arch === 'arm64' ? 0x100000c : 0x1000007, 4)
+  } else if (platform === 'linux') {
+    binary.writeUInt32LE(0x464c457f, 0)
+    binary[4] = 2
+    binary.writeUInt16LE(arch === 'arm64' ? 183 : 62, 18)
   } else {
     binary.writeUInt16LE(0x5a4d, 0)
     binary.writeUInt32LE(64, 0x3c)
@@ -232,5 +236,8 @@ describe('verification', () => {
     expect(matchingArchitecture(binaryFor('win32', 'x64'), { platform: 'darwin', arch: 'x64' })).toBe(false)
     expect(matchingArchitecture(Buffer.alloc(4), { platform: 'darwin', arch: 'arm64' })).toBe(false)
     expect(matchingArchitecture(binaryFor('win32', 'x64'), { platform: 'linux', arch: 'x64' })).toBe(false)
+    expect(matchingArchitecture(binaryFor('linux', 'x64'), { platform: 'linux', arch: 'x64' })).toBe(true)
+    expect(matchingArchitecture(binaryFor('linux', 'x64'), { platform: 'linux', arch: 'arm64' })).toBe(false)
+    expect(matchingArchitecture(binaryFor('linux', 'arm64'), { platform: 'linux', arch: 'arm64' })).toBe(true)
   })
 })

@@ -4,6 +4,8 @@ Status: implemented
 
 [English](2026-11-25-desktop-channel-convergence-and-decoupled-publishing.md) | 中文
 
+[Linux x64 Desktop 目标决策](2026-12-07-linux-x64-desktop-packaging.zh.md)在可用 x64 runner 上为 Linux 增加 `desktop-linux` 请求头和 Linux 元数据变体。它仅在 Linux 上部分取代本文的平台专属更新源命名；`stable` 与 `nightly` 语义以及 macOS 与 Windows 更新源名称保持不变。
+
 ## 问题
 
 早期 Desktop 构建默认内置 `nightly` 更新渠道，写入无版本的 `userData/desktop/settings.json` 时无法区分包内默认值与开发者的主动选择，在通用设置中直接暴露**更新渠道**，并将 CI 发布与放量绑定在构建时写入的单一渠道上。在此机制下，一旦向 `nightly` 投递激进实验包，包内默认或历史无版本偏好指向 `nightly` 的普通存量设备都会收到实验更新；而将同一份已签名版本同时投递到 `stable` 与 `nightly` 又必须重复打包、签名和公证两套产物。

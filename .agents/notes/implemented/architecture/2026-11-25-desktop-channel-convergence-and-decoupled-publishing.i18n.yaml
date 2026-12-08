@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-11-25-desktop-channel-convergence-and-decoupled-publishing.md
 /agent-note-converge-desktop-update-channels-on-stable-and-decouple-target-publication:
-  en: 9b46404145ebf25a
-  zh: f5d41282b5c597ef
+  en: 8178e5b03a880b96
+  zh: aa8172bc2fb56d49
 /agent-note-converge-desktop-update-channels-on-stable-and-decouple-target-publication/problem:
   en: 62ce0dc6f6370dc0
   zh: 21d1ced3b1baeb94

@@ -4,6 +4,8 @@ Status: implemented
 
 English | [中文](2026-11-25-desktop-channel-convergence-and-decoupled-publishing.zh.md)
 
+The [Linux x64 Desktop target decision](2026-12-07-linux-x64-desktop-packaging.md) adds `desktop-linux` feed headers and a Linux metadata variant on the available x64 runner. It partially supersedes this note's platform-specific feed vocabulary for Linux only; `stable` and `nightly` semantics and macOS and Windows feed names remain unchanged.
+
 ## Problem
 
 Early Desktop builds embedded `nightly` as the default update channel, wrote unversioned `userData/desktop/settings.json` files without distinguishing implicit defaults from deliberate developer opt-in, exposed **Update channel** directly in General Settings, and bound CI publication and rollout to the single channel embedded at build time. Shipping aggressive experimental builds on `nightly` under those rules would push experimental payloads to ordinary installations whose packaged default or unversioned preference pointed at `nightly`, while delivering the same signed release to both `stable` and `nightly` required building and notarizing two separate packages.

@@ -38,12 +38,13 @@ export async function prepareWebsiteInstaller(directory: string, manifest: Deskt
     || source.repository !== repository || source.runId !== route.runId || source.attempt !== route.attempt
     || source.commit !== route.commit || source.runnerName !== route.runnerName || source.target !== route.target
     || source.sourceRef !== route.sourceRef || source.channel !== route.channel
-    || source.qualification !== (route.target === 'win-x64' ? 'signed' : 'notarized')
+    || source.qualification !== (route.target === 'win-x64' ? 'signed' : route.target === 'linux-x64' ? 'verified' : 'notarized')
     || !/^(?:master|dsh-v[0-9][0-9A-Za-z.-]*)$/u.test(source.sourceRef)) {
     throw new Error('website installer: build identity or production qualification mismatch')
   }
   const windows = route.target === 'win-x64'
-  const filename = `deepseek-harness-${source.version}-${route.target}.${windows ? 'exe' : 'dmg'}`
+  const linux = route.target === 'linux-x64'
+  const filename = `deepseek-harness-${source.version}-${route.target}.${windows ? 'exe' : linux ? 'AppImage' : 'dmg'}`
   const file = manifest.files.find(item => item.name === filename)
   if (!file) throw new Error('website installer: selected installer is absent from build manifest')
   const path = join(directory, file.name)
@@ -69,7 +70,7 @@ export async function prepareWebsiteInstaller(directory: string, manifest: Deskt
       secretIdEnvName: 'DOWNLOAD_PROD_COS_SECRET_ID', secretKeyEnvName: 'DOWNLOAD_PROD_COS_SECRET_KEY',
       artifacts: [{ path, filename: file.name, key, channelMetadata: false,
         contentDisposition,
-        contentType: windows ? 'application/vnd.microsoft.portable-executable' : 'application/x-apple-diskimage' }],
+        contentType: windows ? 'application/vnd.microsoft.portable-executable' : linux ? 'application/octet-stream' : 'application/x-apple-diskimage' }],
     } }
   } catch (error) {
     await handle.close()

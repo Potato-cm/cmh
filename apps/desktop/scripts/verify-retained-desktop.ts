@@ -28,6 +28,12 @@ export async function verifyRetainedDesktopSignatures(
       '-Installer', join(directory, installer.name), '-Thumbprint', config.windows.certificateThumbprint])
     return
   }
+  if (source.target === 'linux-x64') {
+    if (process.platform !== 'linux' || source.qualification !== 'verified') throw new Error('desktop publish: verified Linux package required on Linux')
+    const installer = manifest.files.find(file => file.name.endsWith('.AppImage'))
+    if (!installer) throw new Error('desktop publish: AppImage installer missing')
+    return
+  }
   if (process.platform !== 'darwin' || source.qualification !== 'notarized' || !config.macOS) throw new Error('desktop publish: notarized package and signer configuration required on macOS')
   const dmg = manifest.files.find(file => file.name.endsWith('.dmg'))
   const zip = manifest.files.find(file => file.name.endsWith('.zip'))

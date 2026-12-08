@@ -49,8 +49,8 @@ async function fixture(
   await writeFile(join(repositoryRoot, 'package.json'), `${JSON.stringify({ version })}\n`)
   await writeFile(join(appRoot, 'package.json'), `${JSON.stringify({ version })}\n`)
 
-  const [os, arch] = target.split('-') as ['mac' | 'win', 'arm64' | 'x64']
-  const base = `deepseek-harness-${version}-${os}-${arch}`
+  const os = target.split('-')[0] as 'mac' | 'win' | 'linux'
+  const base = `deepseek-harness-${version}-${target}`
   const origin = environment === 'test'
     ? TEST_ORIGIN
     : 'https://download.deepseek.com'
@@ -72,6 +72,15 @@ async function fixture(
       version,
       path: `${base}.zip`,
       files: [{ url: `${base}.zip`, size: Buffer.byteLength(zip), sha512: digest(zip) }],
+    })}\n`)
+  }
+  else if (os === 'linux') {
+    const appimage = 'verified Linux AppImage fixture'
+    await writeFile(join(artifactsRoot, `${base}.AppImage`), appimage)
+    await writeFile(join(artifactsRoot, desktopUpdateMetadataFilename(version, 'linux', channel)), `${JSON.stringify({
+      version,
+      path: `${base}.AppImage`,
+      files: [{ url: `${base}.AppImage`, size: Buffer.byteLength(appimage), sha512: digest(appimage) }],
     })}\n`)
   }
   else {
@@ -282,6 +291,21 @@ describe('desktop upload plan', () => {
       'deepseek-harness-1.2.3-alpha.4-mac-arm64.zip.blockmap',
       'nightly-mac.yml',
     ])
+  })
+
+  it('uploads the verified AppImage with embedded block map and Linux metadata', async () => {
+    const paths = await fixture('linux-x64', '2.0.0', 'production')
+    const plan = await createDesktopUploadPlan('linux-x64', paths)
+    expect(plan.artifacts.map(artifact => artifact.filename)).toEqual([
+      'deepseek-harness-2.0.0-linux-x64.AppImage', 'nightly-linux.yml',
+    ])
+    expect(plan.artifacts[0]).toMatchObject({
+      contentType: 'application/octet-stream',
+      key: 'dsh-desk/bin/linux-x64/deepseek-harness-2.0.0-linux-x64.AppImage',
+    })
+    expect(load(plan.artifacts[1]!.contents!)).toMatchObject({
+      version: '2.0.0', path: 'https://download.deepseek.com/dsh-desk/bin/linux-x64/deepseek-harness-2.0.0-linux-x64.AppImage',
+    })
   })
 
   it('validates the Windows installer with the emitted external blockmap and production destination', async () => {
