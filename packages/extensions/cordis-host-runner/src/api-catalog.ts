@@ -3050,6 +3050,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'client-safe state after cancellation.',
       },
       {
+        signature: 'async resolveAccessToken(): Promise<string>',
+        description: 'Resolve the current access token for Host-only model providers.',
+        parameters: [],
+        returns: 'the signed-in OIDC token.',
+      },
+      {
         signature: '@Remote async probeSession(): Promise<SimProbeStatus>',
         description: 'Probe the stored session and clear only explicitly expired credentials.',
         parameters: [],
@@ -6518,6 +6524,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [{ name: 'name', description: 'the configured `servers` key or registered name.' }, { name: 'status', description: 'the status now current for that server.' }],
   },
   {
+    name: 'mobilework-moma/stream-end',
+    mode: 'emit',
+    signature: '\'mobilework-moma/stream-end\'(end: MomaStreamEnd): void',
+    summary: 'One MoMA adapter attempt reached a terminal state.',
+    description: 'One MoMA adapter attempt reached a terminal state.',
+    parameters: [{ name: 'end', description: 'terminal state for one transport attempt.' }],
+  },
+  {
     name: 'permission-presets/catalog-changed',
     mode: 'emit',
     signature: '\'permission-presets/catalog-changed\'(): void',
@@ -9772,6 +9786,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ModTier',
     declaration: 'export type ModTier = \'prepend\' | \'user\' | \'append\' | \'builtin\' | \'core\';',
+  },
+  {
+    name: 'MomaStreamEnd',
+    declaration: 'export interface MomaStreamEnd {\n    providerId: string;\n    host: string;\n    modelCallId: string;\n    reason: \'completed\' | \'empty-stream\' | \'upstream-error\' | \'idle-timeout\' | \'client-abort\';\n    bytes: number;\n    durationMs: number;\n    finishedAt: number;\n}',
   },
   {
     name: 'NativeFileApplication',

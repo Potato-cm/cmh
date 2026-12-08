@@ -238,6 +238,11 @@ Owns the SIM attempt, its grant, and client-safe sign-in state.
  */
 @Remote async cancelSimSignIn(): Promise<MobileworkView>
 
+/** Resolve the current access token for Host-only model providers.
+ * @returns the signed-in OIDC token.
+ */
+async resolveAccessToken(): Promise<string>
+
 /** Probe the stored session and clear only explicitly expired credentials.
  * @returns client-safe liveness status.
  */

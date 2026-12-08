@@ -1347,4 +1347,25 @@ Prepare headers for one pi-ai inference call, excluding model discovery. Listene
 ```
 
 Source: [`packages/llm/llm-pi-ai/src/index.ts`](../../packages/llm/llm-pi-ai/src/index.ts)
+
+<a id="mobilework-moma-events"></a>
+
+### `mobilework-moma/*` events
+
+<a id="mobilework-momastream-end--emit"></a>
+
+#### `mobilework-moma/stream-end` — emit
+
+One MoMA adapter attempt reached a terminal state.
+
+```ts cordis-catalog
+/**
+ * One MoMA adapter attempt reached a terminal state.
+ * @mode emit
+ * @param end - terminal state for one transport attempt.
+ */
+'mobilework-moma/stream-end'(end: MomaStreamEnd): void
+```
+
+Source: [`packages/llm/mobilework-moma/src/trace.ts`](../../packages/llm/mobilework-moma/src/trace.ts)
 <!-- END GENERATED cordis-surface -->

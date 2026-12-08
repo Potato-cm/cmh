@@ -328,6 +328,7 @@ export async function finishLogin(config: ResolvedConfig, tokenData: SimTokenDat
  * @param config - resolved deployment configuration.
  * @param token - normalized MobileWork access token.
  * @param signal - caller cancellation signal.
+ * @param authorization - precomputed bearer header for the caller's MobileWork session.
  * @returns `active`, `expired`, or `unknown` for transport and server faults.
  */
 export async function probeSession(config: ResolvedConfig, token: string, signal: AbortSignal,
@@ -357,6 +358,7 @@ export async function probeSession(config: ResolvedConfig, token: string, signal
  * @param config - resolved deployment configuration.
  * @param token - normalized MobileWork access token.
  * @param signal - caller cancellation signal.
+ * @param authorization - optional bearer header override for the caller's MobileWork session.
  * @returns after the request succeeds, fails, or times out.
  */
 export async function remoteLogout(config: ResolvedConfig, token: string, signal: AbortSignal,
@@ -380,6 +382,7 @@ export async function remoteLogout(config: ResolvedConfig, token: string, signal
  * @param config - resolved deployment configuration.
  * @param token - normalized MobileWork access token.
  * @param signal - caller cancellation signal.
+ * @param authorization - precomputed bearer header for the caller's MobileWork session.
  * @returns a client-safe balance or failure without exposing the token.
  */
 export async function getRemainTokenCount(config: ResolvedConfig, token: string, signal: AbortSignal,
@@ -405,6 +408,7 @@ export async function getRemainTokenCount(config: ResolvedConfig, token: string,
  * @param config - resolved deployment configuration.
  * @param token - normalized MobileWork access token.
  * @param signal - caller cancellation signal.
+ * @param authorization - precomputed bearer header for the caller's MobileWork session.
  * @returns a client-safe URL that the caller opens in the appropriate browser surface.
  */
 export async function getUsagePageUrl(config: ResolvedConfig, token: string, signal: AbortSignal,

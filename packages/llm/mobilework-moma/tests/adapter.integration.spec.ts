@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import type { Context } from '@deepseek-ai/cordis'
+import { Context } from '@deepseek-ai/cordis'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MomaAdapter } from '../src/adapter.ts'
@@ -10,15 +10,16 @@ import { MomaPolicyClient } from '../src/policy.ts'
 import type { MomaStreamEnd } from '../src/trace.ts'
 
 interface CapturedRequest {
-  url?: string
-  host?: string
-  authorization?: string
-  xAiDomain?: string
-  modelName?: string
+  url: string | undefined
+  host: string | undefined
+  authorization: string | undefined
+  xAiDomain: string | undefined
+  modelName: string | undefined
   body: Record<string, unknown>
 }
 
 const servers: Server[] = []
+const contexts: Context[] = []
 const token = async (): Promise<string> => 'test-token'
 
 function profile(port: number, overrides: Partial<MomaProviderProfile> = {}): MomaProviderProfile {
@@ -80,21 +81,23 @@ function sse(lines: string[]): string {
   return `${lines.map(line => `data: ${line}`).join('\n\n')}\n\n`
 }
 
-function fixture(port: number, config: MomaProviderProfile): { adapter: MomaAdapter; catalog: MomaModelCatalog; ends: MomaStreamEnd[] } {
+function fixture(_port: number, config: MomaProviderProfile): { adapter: MomaAdapter; catalog: MomaModelCatalog; ends: MomaStreamEnd[] } {
   const ends: MomaStreamEnd[] = []
-  const ctx = {
-    emit(_event: string, end: MomaStreamEnd): void { ends.push(end) },
-    logger: { warn(): void {} },
-  } as Context
+  const ctx = new Context()
+  contexts.push(ctx)
+  ctx.on('mobilework-moma/stream-end', (end: MomaStreamEnd) => { ends.push(end) })
   const catalog = new MomaModelCatalog(config, token)
   const policy = new MomaPolicyClient(config, token)
   return { adapter: new MomaAdapter({ ctx, profile: config, resolveToken: token, catalog, policy }), catalog, ends }
 }
 
 afterEach(async () => {
-  await Promise.all(servers.splice(0).map(server => new Promise<void>((resolve) => {
-    server.close(() => { resolve() })
-  })))
+  await Promise.all([
+    ...servers.splice(0).map(server => new Promise<void>((resolve) => {
+      server.close(() => { resolve() })
+    })),
+    ...contexts.splice(0).map(ctx => ctx.fiber.dispose()),
+  ])
 })
 
 describe('MoMA adapter end-to-end', () => {
@@ -115,12 +118,12 @@ describe('MoMA adapter end-to-end', () => {
     for await (const chunk of adapter.stream(options())) chunks.push(chunk)
 
     expect(requests).toHaveLength(1)
-    expect(requests[0].host).toBe('moma.test')
-    expect(requests[0].authorization).toBe('Bearer test-token')
-    expect(requests[0].xAiDomain).toBe(encodeURIComponent('研发设计领域'))
-    expect(requests[0].modelName).toBe('moma/auto')
-    expect(requests[0].body.model).toBe('glm-5.2')
-    expect(requests[0].body.plugins).toEqual([{ id: 'auto-router', allowed_models: ['glm-5.2', 'deepseek-v4-flash'] }])
+    expect(requests[0]?.host).toBe('moma.test')
+    expect(requests[0]?.authorization).toBe('Bearer test-token')
+    expect(requests[0]?.xAiDomain).toBe(encodeURIComponent('研发设计领域'))
+    expect(requests[0]?.modelName).toBe('moma/auto')
+    expect(requests[0]?.body.model).toBe('glm-5.2')
+    expect(requests[0]?.body.plugins).toEqual([{ id: 'auto-router', allowed_models: ['glm-5.2', 'deepseek-v4-flash'] }])
     expect(chunks.some(chunk => chunk.type === 'reasoning-delta' && chunk.text === 'reason')).toBe(true)
     expect(chunks.some(chunk => chunk.type === 'text-delta' && chunk.text === 'ok')).toBe(true)
     expect(chunks.at(-2)).toMatchObject({ type: 'usage', usage: { inputTokens: 3, cacheReadTokens: 1, outputTokens: 2 } })
@@ -145,10 +148,10 @@ describe('MoMA adapter end-to-end', () => {
     for await (const chunk of adapter.stream({ ...options(), model: 'glm-5.2' })) chunks.push(chunk)
 
     expect(requests).toHaveLength(1)
-    expect(requests[0].url).toBe('/llm/v1/chat/completions')
-    expect(requests[0].body.model).toBe('glm-5.2')
-    expect(requests[0].body.plugins).toBeUndefined()
-    expect(requests[0].modelName).toBe('moma/glm-5.2')
+    expect(requests[0]?.url).toBe('/llm/v1/chat/completions')
+    expect(requests[0]?.body.model).toBe('glm-5.2')
+    expect(requests[0]?.body.plugins).toBeUndefined()
+    expect(requests[0]?.modelName).toBe('moma/glm-5.2')
     expect(chunks.at(-1)).toEqual({ type: 'finish', reason: { kind: 'stop' } })
   })
 
@@ -191,13 +194,13 @@ describe('MoMA adapter end-to-end', () => {
     const { adapter } = fixture(port, config)
     const stream = adapter.stream({ ...options(), model: 'glm-5.2' })
 
-    let first: StreamChunk | undefined
+    let first: string | undefined
     while (first === undefined) {
       const next = await stream.next()
       if (next.done === true) throw new Error('stream ended before the first text delta')
-      if (next.value.type === 'text-delta') first = next.value
+      if (next.value.type === 'text-delta') first = next.value.text
     }
-    expect(first.text).toBe('first')
+    expect(first).toBe('first')
     release()
 
     const rest: StreamChunk[] = []
@@ -232,8 +235,8 @@ describe('MoMA adapter end-to-end', () => {
     for await (const chunk of adapter.stream(options())) chunks.push(chunk)
 
     expect(requests).toHaveLength(2)
-    expect(requests[0].body.model).toBe('glm-5.2')
-    expect(requests[1].body.model).toBe('glm-5.2')
+    expect(requests[0]?.body.model).toBe('glm-5.2')
+    expect(requests[1]?.body.model).toBe('glm-5.2')
     expect(chunks.some(chunk => chunk.type === 'text-delta' && chunk.text === 'ok')).toBe(true)
     expect(ends).toEqual([expect.objectContaining({ reason: 'completed' })])
   })

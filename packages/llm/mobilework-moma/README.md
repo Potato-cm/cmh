@@ -16,9 +16,9 @@ English | [中文](README.zh.md)
 - [Use this package](#use-this-package)
 - [Understand the implementation](#understand-the-implementation)
 - [Further Exploration](#further-exploration)
+- [Dev Note](#dev-note)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
-- [Dev Note](#dev-note)
 
 -----
 
@@ -57,20 +57,35 @@ The adapter owns catalog refresh, client-config policy resolution, request rewri
 ## Further Exploration
 
 - [LLM service](../../llm/README.md)
-- [MobileWork account](../../../account/mobilework-account/README.md)
-- [MoMA adapter proposal](../../../../.agents/notes/proposed/feature/2026-12-07-moma-only-llm-adapter.md)
-
-<a id="model-experience"></a>
-## Model Experience
-
-The route advertises models from configuration and `listEnabled`. Model `auto` pins one candidate or delegates multi-candidate selection to the MoMA backend. Models carry context and output limits from the catalog when available.
-
-<a id="known-limitations-and-deferred-work"></a>
-## Known Limitations and Deferred Work
-
-Dynamic client-config decryption is an injected seam; without a deployment-provided decryptor, auto-router uses configured fallback candidates. The global auto strategy does not yet map a session to a capability-specific policy. An outbound HTTP proxy is rejected loudly because the explicit `Host` path does not yet share a dispatcher with the proxy policy.
+- [MobileWork account](../../account/mobilework-account/README.md)
+- [MoMA adapter proposal](../../../.agents/notes/proposed/feature/2026-12-07-moma-only-llm-adapter.md)
 
 <a id="dev-note"></a>
 ## Dev Note
 
-This package is a function plugin and exports `name`, `inject`, `Config`, and `apply`. It registers exactly one provider route and emits `mobilework-moma/stream-end` as an emit-mode event.
+This package is a function plugin and exports `name`, `inject`, `Config`, and `apply`. It registers exactly one provider route and emits `mobilework-moma/stream-end` as an emit-mode event. The event payload type `MomaStreamEnd` is owned by this package's `src/trace.ts` and is documented here as part of the provider contract.
+
+<a id="model-experience"></a>
+## Model Experience
+
+### MoMA provider route
+
+#### What the model sees
+
+The `moma` route contributes catalog-advertised model ids, `auto` candidate selection, translated text, reasoning, and tool-call chunks, plus the recorded `mobilework-moma/stream-end` telemetry to the Session model request.
+
+#### Token effect
+
+The adapter adds no system-prompt text; it forwards the existing request with MoMA headers and maps returned usage into the harness `usage` chunk.
+
+#### KV Cache effect
+
+The route publishes no cache identifier; stream chunks follow the harness provider contract and leave KV-cache ownership with the MoMA backend.
+
+## Known Limitations and Deferred Work
+
+<a id="known-limitations-and-deferred-work"></a>
+
+- Dynamic client-config decryption is an injected seam; without a deployment-provided decryptor, auto-router uses configured fallback candidates.
+- The global auto strategy does not yet map a session to a capability-specific policy.
+- An outbound HTTP proxy is rejected loudly because the explicit `Host` path does not yet share a dispatcher with the proxy policy.

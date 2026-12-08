@@ -56,7 +56,10 @@ export class MomaSseDecoder {
     }
   }
 
-  /** Decode a trailing frame that lacked a final blank line. */
+  /**
+   * Decode a trailing frame that lacked a final blank line.
+   * @returns decoded wire events still buffered at the end of the stream.
+   */
   flush(): MomaEvent[] {
     if (this.buffer.trim() === '') return []
     const raw = this.buffer
@@ -100,8 +103,10 @@ export class MomaTranslator {
   /**
    * Translate one decoded wire event.
    * @param event - decoded MoMA event.
+   * @returns harness chunks produced by this event.
    */
-  push({ data }: MomaEvent): StreamChunk[] {
+  push(event: MomaEvent): StreamChunk[] {
+    const { data } = event
     if (this.finished) throw new LlmError('MoMA translator is already finished', 'MALFORMED_RESPONSE')
     if (data.error !== undefined) throw providerError(data.error)
     const chunks: StreamChunk[] = []
@@ -161,7 +166,10 @@ export class MomaTranslator {
     return chunks
   }
 
-  /** Emit terminal blocks, usage, and finish after the last wire event. */
+  /**
+   * Emit terminal blocks, usage, and finish after the last wire event.
+   * @returns the remaining harness chunks in stream order.
+   */
   finish(): StreamChunk[] {
     if (this.finished) return []
     this.finished = true
@@ -186,6 +194,7 @@ export class MomaTranslator {
 /**
  * Translate decoded MoMA events into harness chunks.
  * @param events - decoded wire events after any bounded retry.
+ * @returns harness chunks in request order, including the terminal chunk.
  */
 export function* translateMoma(events: readonly MomaEvent[]): Generator<StreamChunk> {
   const translator = new MomaTranslator()

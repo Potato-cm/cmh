@@ -7,18 +7,18 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 `@deepseek-ai/dsh-llm-moma` 在 harness LLM 服务上注册一个 `moma` 模型路由。它从 Host-only 账户服务读取已登录 MobileWork OIDC token，刷新 MoMA 模型目录，应用全局 auto-router 候选策略，生成 MoMA 请求头，并把 OpenAI-compatible SSE 翻译成 harness 流分片。它不使用独立 loopback 代理或 sidecar。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
 - [延伸阅读](#further-exploration)
+- [开发备注](#dev-note)
 - [模型体验](#model-experience)
 - [已知限制与延后工作](#known-limitations-and-deferred-work)
-- [开发说明](#dev-note)
 
 -----
 
@@ -57,20 +57,35 @@ adapter 自己负责目录刷新、client-config 策略解析、请求改写、�
 ## 延伸阅读
 
 - [LLM 服务](../../llm/README.zh.md)
-- [MobileWork 账户](../../../account/mobilework-account/README.zh.md)
-- [MoMA adapter 提案](../../../../.agents/notes/proposed/feature/2026-12-07-moma-only-llm-adapter.zh.md)
+- [MobileWork 账户](../../account/mobilework-account/README.zh.md)
+- [MoMA adapter 提案](../../../.agents/notes/proposed/feature/2026-12-07-moma-only-llm-adapter.zh.md)
+
+<a id="dev-note"></a>
+## 开发备注
+
+本包是函数插件，导出 `name`、`inject`、`Config` 与 `apply`。它只注册一个 provider route，并发出 emit 模式的 `mobilework-moma/stream-end` 事件。事件载荷类型 `MomaStreamEnd` 由本包的 `src/trace.ts` 定义，并在此处作为 provider 契约的一部分说明。
 
 <a id="model-experience"></a>
 ## 模型体验
 
-本路由从配置与 `listEnabled` 暴露模型。模型 `auto` 会 pin 单候选，或把多候选选择交给 MoMA 后端。模型上下文与输出上限优先取目录值。
+### MoMA provider 路由
 
-<a id="known-limitations-and-deferred-work"></a>
+#### 模型可见内容
+
+`moma` 路由向 Session 模型请求提供目录声明的模型 id、`auto` 候选选择、翻译后的文本/思考/工具调用分片，以及记录的 `mobilework-moma/stream-end` 遥测。
+
+#### Token 影响
+
+adapter 不追加 system prompt；它携带 MoMA 请求头转发原请求，并把返回的用量映射到 harness 的 `usage` 分片。
+
+#### KV Cache 影响
+
+本路由不发布缓存标识；流分片遵循 harness provider 契约，KV cache 归 MoMA 后端所有。
+
 ## 已知限制与延后工作
 
-动态 client-config 解密是注入 seam；没有部署提供的解密器时，auto-router 使用配置 fallback。全局 auto 策略尚未把 session 映射到能力专属策略。显式 `Host` 路径尚未与代理策略共享 dispatcher，因此会明确拒绝出站 HTTP 代理。
+<a id="known-limitations-and-deferred-work"></a>
 
-<a id="dev-note"></a>
-## 开发说明
-
-本包是函数插件，导出 `name`、`inject`、`Config` 与 `apply`。它只注册一个 provider route，并发出 emit 模式的 `mobilework-moma/stream-end` 事件。
+- 动态 client-config 解密是注入 seam；没有部署提供的解密器时，auto-router 使用配置 fallback。
+- 全局 auto 策略尚未把 session 映射到能力专属策略。
+- 显式 `Host` 路径尚未与代理策略共享 dispatcher，因此会明确拒绝出站 HTTP 代理。

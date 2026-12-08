@@ -47,7 +47,10 @@ export class MobileworkController {
     }), 'mobilework: clear identity on expiry')
   }
 
-  /** @returns client-safe token balance; concurrent reads share one request. */
+  /**
+   * Refresh the client-safe token balance; concurrent reads share one request.
+   * @returns the resolved balance or a client-safe failure.
+   */
   refreshBalance(): Promise<SimBalanceResult> {
     if (this.balanceRequest !== undefined) return this.balanceRequest
     this.patch({ mobileworkBalanceStatus: 'loading' })

@@ -64,6 +64,14 @@ flowchart LR
   cfg --> plugin_dsh_base_credentials
   plugin_dsh_base_llm_pi_ai["llm-pi-ai<br/>@deepseek-ai/dsh-llm-pi-ai"]
   cfg --> plugin_dsh_base_llm_pi_ai
+  plugin_dsh_base_llm_mobilework_moma["llm-mobilework-moma<br/>@deepseek-ai/dsh-llm-moma"]
+  cfg --> plugin_dsh_base_llm_mobilework_moma
+  plugin_dsh_base_auto["auto<br/>MoMA Auto"]
+  cfg --> plugin_dsh_base_auto
+  plugin_dsh_base_dsv4_1_flash_vip["dsv4.1-flash-vip<br/>MoMA Flash VIP"]
+  cfg --> plugin_dsh_base_dsv4_1_flash_vip
+  plugin_dsh_base_moma_vip_dsv4_flash["moma-vip-dsv4-flash<br/>MoMA Flash"]
+  cfg --> plugin_dsh_base_moma_vip_dsv4_flash
   plugin_dsh_base_session_persistence_jsonl["session-persistence-jsonl<br/>@deepseek-ai/dsh-session-persistence-jsonl"]
   cfg --> plugin_dsh_base_session_persistence_jsonl
   plugin_dsh_base_attachment_local["attachment-local<br/>@deepseek-ai/dsh-attachment-local"]
@@ -246,6 +254,10 @@ flowchart LR
 | `deepseek-auth` | `@deepseek-ai/dsh-deepseek-auth` |
 | `credentials` | `@deepseek-ai/dsh-credentials-local` |
 | `llm-pi-ai` | `@deepseek-ai/dsh-llm-pi-ai` |
+| `llm-mobilework-moma` | `@deepseek-ai/dsh-llm-moma` |
+| `auto` | `MoMA Auto` |
+| `dsv4.1-flash-vip` | `MoMA Flash VIP` |
+| `moma-vip-dsv4-flash` | `MoMA Flash` |
 | `session-persistence-jsonl` | `@deepseek-ai/dsh-session-persistence-jsonl` |
 | `attachment-local` | `@deepseek-ai/dsh-attachment-local` |
 | `session-query-sqlite` | `@deepseek-ai/dsh-session-query-sqlite` |

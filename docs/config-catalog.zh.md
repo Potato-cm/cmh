@@ -1147,9 +1147,10 @@ export interface Config extends CuaConfig {
 ## `@deepseek-ai/dsh-deepseek-account`
 
 - `inject`: `credentials` · `authorization`
-- `source`: [`packages/account/deepseek-account/src/index.ts:47`](../packages/account/deepseek-account/src/index.ts)
+- `source`: [`packages/account/deepseek-account/src/index.ts:48`](../packages/account/deepseek-account/src/index.ts)
 
 ```ts config-catalog
+/** Configuration for the DeepSeek account plugin's origins and conflicting credentials. */
 export interface Config {
   /** Credential keys of other identities that block a DeepSeek sign-in. */
   conflictingCredentialKeys?: ConflictingCredentialKey[]
@@ -1158,7 +1159,7 @@ export interface Config {
   /** Harness API origin for account notifications. */
   harnessOrigin?: string
   /** Native desktop identity for Host API and embedded Platform requests; null identifies the client as web. */
-  desktopPlatform?: 'darwin' | 'win32' | null
+  desktopPlatform?: 'darwin' | 'win32' | 'linux' | null
   /** Optional frontend deployment selector for embedded Usage and Top-up pages. */
   embeddedPageDist?: string
   /** Exact HTTP(S) origin allowed to receive account tokens for inference and files. */

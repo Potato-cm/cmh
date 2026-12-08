@@ -23,6 +23,7 @@ function addCommas(value: string): string {
 /**
  * Format a MobileWork token count as 万Token, matching the MobileWork display.
  * @param tokens - raw token count returned by the backend.
+ * @param unit - suffix appended to the formatted value.
  * @returns grouped two-decimal value in 万 units.
  */
 export function formatWanToken(tokens: number, unit: string): string {

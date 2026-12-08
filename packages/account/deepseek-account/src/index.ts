@@ -44,6 +44,7 @@ export interface ConflictingCredentialKey {
   readonly name: string
 }
 
+/** Configuration for the DeepSeek account plugin's origins and conflicting credentials. */
 export interface Config {
   /** Credential keys of other identities that block a DeepSeek sign-in. */
   conflictingCredentialKeys?: ConflictingCredentialKey[]
