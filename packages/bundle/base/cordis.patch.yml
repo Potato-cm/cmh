@@ -150,6 +150,30 @@
     - id: llm-pi-ai
       name: '@deepseek-ai/dsh-llm-pi-ai'
 
+    - id: llm-mobilework-moma
+      name: '@deepseek-ai/dsh-llm-moma'
+      config:
+        providers:
+          moma:
+            baseURL: http://172.16.251.159:9070/llm/v1
+            host: moma.hq.cmcc
+            catalog:
+              url: http://172.16.251.159:9070/ota/management/api/v1/model/listEnabled
+            cloudConfigUrl: http://172.16.251.159:9070/ota/management/api/v1/api/mobilework/client-config/v1/resolve
+            models:
+              - id: auto
+                name: MoMA Auto
+              - id: dsv4.1-flash-vip
+                name: MoMA Flash VIP
+              - id: moma-vip-dsv4-flash
+                name: MoMA Flash
+            auto:
+              targetModelId: dsv4.1-flash-vip
+              moduleName: mobilework_model_policy
+              configKey: AUTO_ROUTER_CANDIDATES
+              fallbackCandidates:
+                - dsv4.1-flash-vip
+
     - id: session-persistence-jsonl
       name: '@deepseek-ai/dsh-session-persistence-jsonl'
       config:

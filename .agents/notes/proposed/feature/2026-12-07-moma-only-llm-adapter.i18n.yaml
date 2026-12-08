@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for 2026-12-07-moma-only-llm-adapter.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/proposed/feature/2026-12-07-moma-only-llm-adapter.md
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow:
+  en: be191336060b3cfc
+  zh: a51384449860f69d
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow/problem:
+  en: 15dacf6ae1183985
+  zh: 7fddce0605677821
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow/proposal:
+  en: 6755656eec3f6960
+  zh: af07b139bb589884
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow/compatibility-boundary:
+  en: 9587dc384dbc8549
+  zh: 7982fd49f00c055d
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow/configuration-shape:
+  en: 713c3b6d72f2172c
+  zh: 6ae706e87e87a9ea
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow/model-catalog:
+  en: 3686b89e6c53e8f1
+  zh: f86570f1977b9ede
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow/client-config:
+  en: b757150372330e88
+  zh: e14de5e2bdad877f
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow/auto-router-implementation:
+  en: 794b0dd17c1d6ff1
+  zh: 41d68ca77b8de874
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow/request-and-stream-protocol:
+  en: 08ff1b9ae716bd36
+  zh: 8769df47846bbb84
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow/package-layout:
+  en: 6e16b23730a1d5d8
+  zh: 8424073f127f5716
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow/alternatives-considered:
+  en: 6549442c783fc21e
+  zh: af7753afe9d0fbd3
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow/acceptance-criteria:
+  en: 4e748a0d55e87ba2
+  zh: e8ae24badce0ac52
+/agent-note-add-a-moma-only-llm-adapter-without-changing-the-harness-llm-flow/risks:
+  en: b14a572b1258e243
+  zh: 667d4463cac84d8e

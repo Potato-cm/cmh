@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Adaptador LLM de MoMA",
+    "description": "Ruta de modelo MoMA autenticada con catálogo, auto-router y traducción SSE."
+  }
+}

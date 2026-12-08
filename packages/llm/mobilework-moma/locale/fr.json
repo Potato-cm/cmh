@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Adaptateur LLM MoMA",
+    "description": "Route de modèle MoMA authentifiée avec catalogue, auto-router et traduction SSE."
+  }
+}

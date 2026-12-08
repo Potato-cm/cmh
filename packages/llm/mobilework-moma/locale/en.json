@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MoMA LLM adapter",
+    "description": "Signed-in MoMA model route with catalog, auto-router, and SSE translation."
+  }
+}

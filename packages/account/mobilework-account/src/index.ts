@@ -243,6 +243,15 @@ export class MobileworkAccount extends TypertRemoteService {
     return { token: parsed.data.token, ...(parsed.data.authorization ? { authorization: parsed.data.authorization } : {}) }
   }
 
+  /** Resolve the current access token for Host-only model providers.
+   * @returns the signed-in OIDC token.
+   */
+  async resolveAccessToken(): Promise<string> {
+    const stored = await this.readGrant()
+    if (stored === undefined) throw new SimProtocolError('storage', 'MobileWork is not signed in')
+    return stored.token
+  }
+
   /** Clear the grant only when the stored token still matches the probed token.
    * The token is the generation marker: a concurrent sign-in commits a different
    * token, so an in-flight expired probe must not delete the newer grant.

@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/llm/mobilework-moma/README.md
+/:
+  en: c3b0af77d55f5aa7
+  zh: 3f6458c623b82bd5
+/deepseek-ai-dsh-llm-moma:
+  en: 36ea45efa421c3ed
+  zh: 15fecc59a0f5cb0d
+/deepseek-ai-dsh-llm-moma/summary:
+  en: cfabcd9b4b3ffa08
+  zh: c65811fe5b68bd01
+/deepseek-ai-dsh-llm-moma/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: b5f01e7b15f366d0
+/deepseek-ai-dsh-llm-moma/use-this-package:
+  en: 6a4f11efd3462517
+  zh: 8f25b73a16b61ae3
+/deepseek-ai-dsh-llm-moma/understand-the-implementation:
+  en: 813dc1bc5c2a1e17
+  zh: 81332c4dec97ed48
+/deepseek-ai-dsh-llm-moma/further-exploration:
+  en: 384bd0e1bb2ae5b8
+  zh: 0cd6c0252403b5a5
+/deepseek-ai-dsh-llm-moma/model-experience:
+  en: 648319a6e36d8edc
+  zh: b59d261dbc23ab13
+/deepseek-ai-dsh-llm-moma/known-limitations-and-deferred-work:
+  en: 2901b576c8252d72
+  zh: f346c7df64699a20
+/deepseek-ai-dsh-llm-moma/dev-note:
+  en: c5d8f27e0eaf0df4
+  zh: 9ee77ed4d674fa2a

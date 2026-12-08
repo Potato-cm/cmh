@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MoMA LLM アダプター",
+    "description": "カタログ、auto-router、SSE 変換を備えたログイン済み MoMA モデルルート。"
+  }
+}

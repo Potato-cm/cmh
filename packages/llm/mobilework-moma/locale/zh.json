@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MoMA LLM adapter",
+    "description": "带模型目录、auto-router 与 SSE 翻译的已登录 MoMA 模型路由。"
+  }
+}
