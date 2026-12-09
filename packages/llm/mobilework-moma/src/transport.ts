@@ -54,12 +54,6 @@ export async function postMoma(request: MomaRequest): Promise<MomaResponse> {
       incoming.on('data', (chunk: Buffer) => { chunks.push(Buffer.from(chunk)) })
       incoming.on('end', () => {
         const body = Buffer.concat(chunks).toString('utf8')
-        console.log('[MOMA_RESPONSE]', JSON.stringify({
-          url: request.url.toString(),
-          status: incoming.statusCode ?? 0,
-          headers: incoming.headers,
-          body,
-        }))
         resolve({
           status: incoming.statusCode ?? 0,
           headers: incoming.headers,
@@ -72,12 +66,6 @@ export async function postMoma(request: MomaRequest): Promise<MomaResponse> {
       else if (timer?.aborted === true) reject(new LlmError('MoMA request timed out', 'TIMEOUT', { cause: error }))
       else reject(new LlmError('MoMA transport failed', 'TRANSPORT', { cause: error }))
     })
-    console.log('[MOMA_REQUEST]', JSON.stringify({
-      method: 'POST',
-      url: request.url.toString(),
-      headers,
-      body: request.body,
-    }))
     outgoing.end(payload)
   })
 }

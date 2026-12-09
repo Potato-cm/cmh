@@ -1,12 +1,32 @@
 /** MCP resource ownership in the shipped Desktop composition. */
 
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import { composeEntries, loadProfileDirectory } from '@deepseek-ai/dsh-app-boot'
 import { createPluginProfile } from '../src/project-manager.ts'
+
+it('seeds a new profile with SIM login defaults without overwriting an existing patch', () => {
+  const home = mkdtempSync(join(tmpdir(), 'dsh-desktop-profile-sim-'))
+  try {
+    const profileDir = join(home, 'profiles', 'desktop')
+    const patchPath = join(profileDir, 'cordis.patch.yml')
+    createPluginProfile(profileDir)
+    const patch = readFileSync(patchPath, 'utf8')
+    expect(patch).toContain('id: mobilework-account')
+    expect(patch).toContain('baseUrl: http://172.16.251.159:9070/mw2yunxi/rbacmgr/api')
+    expect(patch).toContain('clientId: "862399690438881280"')
+
+    const customPatch = '- id: webserver\n  config:\n    port: 0\n'
+    writeFileSync(patchPath, customPatch)
+    createPluginProfile(profileDir)
+    expect(readFileSync(patchPath, 'utf8')).toBe(customPatch)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
 
 it('retains one shared resource consumer in the Desktop Web profile', () => {
   const home = mkdtempSync(join(tmpdir(), 'dsh-desktop-profile-mcp-'))

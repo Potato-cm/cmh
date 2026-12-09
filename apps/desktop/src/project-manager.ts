@@ -22,7 +22,7 @@ import {
 import type { DesktopPaths } from './paths.ts'
 import type { DesktopRelease } from './release.ts'
 import { readDesktopRuntime } from './runtime-tree.ts'
-import { initProfile, removeLinkProjections, sanitizeProfile } from '@deepseek-ai/dsh-app-boot'
+import { initProfile, PROFILE_PATCH_FILENAME, removeLinkProjections, sanitizeProfile } from '@deepseek-ai/dsh-app-boot'
 import { PROFILE_TEMPLATES, type ProfileTemplate } from '@deepseek-ai/dsh-official-bundles'
 
 const PROJECT_NAME = '@deepseek-ai/dsh-desktop-runtime'
@@ -30,6 +30,17 @@ const DSH_PACKAGE = '@deepseek-ai/dsh'
 const CORE_BUILD_PACKAGE = '@deepseek-ai/dsh-subprocess-local'
 const WEB_PROFILE = PROFILE_TEMPLATES.web as ProfileTemplate
 const WORKSPACE_SETTINGS = 'nodeLinker: hoisted\nautoInstallPeers: false\n'
+/**
+ * Packaged desktop default for the MobileWork SIM gateway. The user patch layer wins, so a
+ * deployment or an individual can override these values in their own `cordis.patch.yml`.
+ */
+const DESKTOP_PROFILE_PATCH = `- id: mobilework-account
+  config:
+    baseUrl: http://172.16.251.159:9070/mw2yunxi/rbacmgr/api
+    clientId: "862399690438881280"
+    clientType: MOBILEWORK
+    oidcClientId: "862399690438881280"
+`
 function writeJson(path: string, value: unknown): void {
   writeFileSync(path, `${JSON.stringify(value, undefined, 2)}\n`, { mode: 0o600 })
 }
@@ -172,4 +183,7 @@ export function createDevelopmentProjectMetadata(projectDir: string, release: De
 /** Create the first external plugin profile without running a package manager. */
 export function createPluginProfile(projectDir: string): void {
   initProfile(projectDir, WEB_PROFILE.bundles)
+  const patchPath = join(projectDir, PROFILE_PATCH_FILENAME)
+  const patch = readFileSync(patchPath, 'utf8')
+  if (!/^\s*-\s+id:/m.test(patch)) writeFileSync(patchPath, DESKTOP_PROFILE_PATCH, { mode: 0o600 })
 }
