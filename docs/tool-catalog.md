@@ -27,6 +27,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-bash` | `bash` | `ctx.workingDirectory`, `ctx.tools`, `ctx.shell`, `ctx.systemPrompt`, `ctx.shellEnv`, `ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`, `tool/result` | - | The bash tool is the model-facing consumer of the bash executor seam. With a job registry composed every call registers with the generic `ctx.jobs` runtime as it starts, collected/stopped through the `job_*` tools from `@deepseek-ai/dsh-tool-jobs`; without one, or with `enableRunInBackground: false`, the tool registers a foreground-only schema without the `run_in_background` parameter. |
 | `@deepseek-ai/dsh-tool-document` | `document_convert`, `document_recalculate`, `document_render` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.agents`, `ctx.officeKit`, `ctx.attachments and ctx.llm for document_render` | `tool/call`, `tool/result with rendered image attachments`, `temporary converted files in the Office kit output store` | - | Declared to an Agent from the step after it successfully loads an Office skill, and kept while the previous request header declares an Office tool. Admitted calls fail with the Office service's unavailable error when LibreOffice Kit is not installed. |
 | `@deepseek-ai/dsh-tool-present` | `present` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.agents` | `tool/call`, `deliverables/presented after a successful final result`, `tool/result` | - | Deliveries belong to the calling Session; Web ui-deliverables supplies source-file opening and cards. |
+| `@deepseek-ai/dsh-tool-show-widget` | `show_widget`, `widget_guidelines` | `ctx.tools`, `ctx.systemPrompt` | `tool/call`, `tool/result` | - | The paired dsh-client-ui-show-widget Client package renders the accepted fragment in a sandboxed iframe; the tool result carries display facts only, and file delivery stays with dsh-tool-present. |
 | `@deepseek-ai/dsh-tool-pwsh` | `pwsh` | `ctx.workingDirectory`, `ctx.tools`, `ctx.shell`, `ctx.systemPrompt`, `ctx.shellEnv`, `ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`, `tool/result` | - | The pwsh tool is the PowerShell-dialect consumer of the bash executor seam for Windows compositions (a PowerShell executor such as `@deepseek-ai/dsh-pwsh-local` backs `ctx.shell`); it mirrors the bash tool call-for-call minus sandbox controls — `run_in_background` runs register with the generic `ctx.jobs` runtime and are collected/stopped through the `job_*` tools, and the managed `DSH_*` environment comes from `@deepseek-ai/dsh-shell-env`. Each call runs in a fresh process (no persistent PTY session), with native `C:\...` paths and `$env:NAME` variables. |
 | `@deepseek-ai/dsh-tool-cordis` | `cordis_inspect` | `ctx.tools`, `ctx.cordisInspect` | `tool/call`, `tool/result` | - | The Desktop Standard and Creator modes and the SDK profile provide one read-only runtime inspection tool. Omit query for the provider directory; pass query to inspect a declared method. The Cordis host runner supplies the inspection registry; Client queries require a connected page. Author persistent changes as bundles and install them with plugin_manager. |
 | `@deepseek-ai/dsh-tool-bash-persistent` | `bash` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `an owning Agent at execution time` | `tool/call`, `PTY shell state`, `tool/result` | - | One owner-isolated persistent bash tool; deployment composition supplies the PTY backend and may override the model-facing environment description. |
@@ -1119,6 +1120,74 @@ Declare existing files as final deliverables for the user. Hosts may show presen
 Source: [`packages/deliverables/tool-present/src/index.ts`](../packages/deliverables/tool-present/src/index.ts)
 
 Deliveries belong to the calling Session; Web ui-deliverables supplies source-file opening and cards.
+
+<a id="deepseek-aidsh-tool-show-widget"></a>
+
+## `@deepseek-ai/dsh-tool-show-widget`
+
+### `show_widget`
+
+Show visual content — SVG graphics, diagrams, charts, or interactive HTML widgets — that renders inline alongside your text response. Call widget_guidelines before your first show_widget call to load required design guidance. code MUST be a raw SVG/HTML fragment (no <html>/<head>/<body>/<!DOCTYPE>); for SVG use a viewBox starting with "0 0 680 ".
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Short identifier for this visual, written in the same language the user is using. Must be specific and disambiguating — if the conversation has multiple visuals, this title alone should tell you which one is being referenced. Spaces and hyphens are converted to underscores automatically."
+    },
+    "code": {
+      "type": "string",
+      "description": "SVG or HTML code to render. For SVG: raw code starting with <svg> tag. For HTML: raw HTML fragment, do NOT include DOCTYPE, <html>, <head>, or <body> tags."
+    },
+    "loadingMessages": {
+      "type": "string",
+      "description": "A JSON-encoded string array of 1–4 loading messages shown while the visual renders, each roughly 5 words long. Write in the same language the user is using."
+    }
+  },
+  "required": [
+    "title",
+    "code",
+    "loadingMessages"
+  ]
+}
+```
+
+Source: [`packages/experimental/tool-show-widget/src/index.ts`](../packages/experimental/tool-show-widget/src/index.ts)
+
+### `widget_guidelines`
+
+Returns required context for show_widget (CSS variables, colors, typography, layout rules, examples). Call before your first show_widget call. Call again later if you need a different module. Do NOT mention or narrate this call to the user — it is an internal setup step.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "modules": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "description": "Which module(s) to load. Pick all that fit. Options: diagram, mockup, interactive, art, chart. Pass as an array, a JSON-encoded string array, or a comma-separated list like \"diagram,chart\"."
+    }
+  },
+  "required": [
+    "modules"
+  ]
+}
+```
+
+Source: [`packages/experimental/tool-show-widget/src/index.ts`](../packages/experimental/tool-show-widget/src/index.ts)
+
+The paired dsh-client-ui-show-widget Client package renders the accepted fragment in a sandboxed iframe; the tool result carries display facts only, and file delivery stays with dsh-tool-present.
 
 <a id="deepseek-aidsh-tool-pwsh"></a>
 

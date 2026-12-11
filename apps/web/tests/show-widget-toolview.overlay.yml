@@ -1,0 +1,31 @@
+# Test-only composition: mount the experimental inline widget renderer over the
+# shipped Web surface beside a one-tool demo preset, so a session can call
+# show_widget and render its result. No shipped profile mounts these packages
+# (default-product isolation forbids it), so this overlay is the only real-Web
+# composition that renders them.
+#
+# The tool row lives inside the preset, not at the root: the Web surface moves
+# every model-facing tool behind agent presets, and a root registration is
+# invisible to a preset realm.
+- id: agent-preset-registry
+  config:
+    default: show-widget-demo
+- insert:
+    - id: client-ui-show-widget
+      name: '@deepseek-ai/dsh-client-ui-show-widget'
+    - id: preset-show-widget-demo
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: show-widget-demo
+        name: Show widget demo
+        description: One preset whose only tool draws inline widgets.
+        order: 0
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: You are a coding agent that answers with inline SVG, HTML, or Chart.js widgets through show_widget.
+              complete: true
+              includeRuntimeContext: false
+          - id: tool-show-widget
+            name: '@deepseek-ai/dsh-tool-show-widget'

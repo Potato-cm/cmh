@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Inline widgets",
+    "description": "Give the agent two tools that load widget design guidance and render HTML or SVG fragments inline in the conversation."
+  }
+}

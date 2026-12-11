@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Inline-Widgets",
+    "description": "Gibt dem Agenten zwei Tools, die die Design-Richtlinien für Widgets laden und HTML- oder SVG-Fragmente direkt im Gespräch anzeigen."
+  }
+}

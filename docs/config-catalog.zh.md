@@ -852,6 +852,28 @@ export interface ModelsConfig {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-client-ui-settings-models -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-client-ui-show-widget -->
+<a id="deepseek-aidsh-client-ui-show-widget"></a>
+
+## `@deepseek-ai/dsh-client-ui-show-widget`
+
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/experimental/client-ui-show-widget/src/index.ts:7`](../packages/experimental/client-ui-show-widget/src/index.ts)
+
+```ts config-catalog
+/** Frame height and capture deadline; the browser receives them through its synced Config. */
+export type Config = WidgetRenderConfig
+
+/** Render limits the Loader validates on the Host and the browser receives through its synced Config. */
+export interface WidgetRenderConfig {
+  /** Maximum iframe height in CSS pixels; the sandbox reports at most this height. */
+  maxFrameHeight: Volatile<number>
+  /** Deadline in milliseconds for one capture-prepare/capture round trip. */
+  captureTimeoutMs: Volatile<number>
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-client-ui-show-widget -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-client-ui-sidebar-documentpreview -->
 <a id="deepseek-aidsh-client-ui-sidebar-documentpreview"></a>
 
@@ -5750,6 +5772,26 @@ export interface Config {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-session-query -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-tool-show-widget -->
+<a id="deepseek-aidsh-tool-show-widget"></a>
+
+## `@deepseek-ai/dsh-tool-show-widget`
+
+- `inject`: `tools` · `systemPrompt`
+- `source`: [`packages/experimental/tool-show-widget/src/config.ts:3`](../packages/experimental/tool-show-widget/src/config.ts)
+
+```ts config-catalog
+export interface Config {
+  /** Maximum UTF-8 size in bytes of one widget fragment; a larger `code` is rejected as a correctable argument error. */
+  maxCodeBytes: number
+  /** Maximum length of the normalized widget title shown above and inside the sandboxed frame. */
+  maxTitleLength: number
+  /** Maximum number of loading messages one call may record for the rendering placeholder. */
+  maxLoadingMessages: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-show-widget -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-tool-skill -->
 <a id="deepseek-aidsh-tool-skill"></a>

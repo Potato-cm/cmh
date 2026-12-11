@@ -68,6 +68,7 @@
     { "path": "./packages/shared-texture/shared-texture/tsconfig.client.json" },
     { "path": "./packages/experimental/frame-forwarding/tsconfig.client.json" },
     { "path": "./packages/experimental/client-ui-office-frame-forwarding/tsconfig.client.json" },
+    { "path": "./packages/experimental/client-ui-show-widget" },
     { "path": "./apps/desktop/tsconfig.client.json" },
     { "path": "./packages/util/atomic-write" },
     { "path": "./packages/experimental/client-ui-voice-input" },

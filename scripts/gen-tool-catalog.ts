@@ -56,6 +56,7 @@ import * as ToolPwshPersistent from '@deepseek-ai/dsh-tool-pwsh-persistent'
 import CordisHostRunner from '@deepseek-ai/dsh-cordis-host-runner'
 import * as ToolCordis from '@deepseek-ai/dsh-tool-cordis'
 import * as ToolPresent from '@deepseek-ai/dsh-tool-present'
+import * as ToolShowWidget from '@deepseek-ai/dsh-tool-show-widget'
 import * as ToolDocument from '@deepseek-ai/dsh-tool-document'
 import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import * as ToolFsSearch from '@deepseek-ai/dsh-tool-fs-search'
@@ -384,6 +385,17 @@ const TOOL_PACKAGES: ToolPackage[] = [
       await ctx.plugin(ToolPresent)
     },
     note: 'Deliveries belong to the calling Session; Web ui-deliverables supplies source-file opening and cards.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-tool-show-widget',
+    dir: 'tool-show-widget',
+    source: 'packages/experimental/tool-show-widget/src/index.ts',
+    requires: ['ctx.tools', 'ctx.systemPrompt'],
+    writes: ['tool/call', 'tool/result'],
+    async mount(ctx) {
+      await ctx.plugin(ToolShowWidget)
+    },
+    note: 'The paired dsh-client-ui-show-widget Client package renders the accepted fragment in a sandboxed iframe; the tool result carries display facts only, and file delivery stays with dsh-tool-present.',
   },
   {
     pkg: '@deepseek-ai/dsh-tool-pwsh',

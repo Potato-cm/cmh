@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Renderizador de widgets",
+    "description": "Muestra los fragmentos de widget aceptados en un marco aislado dentro de la fila de la conversación."
+  }
+}

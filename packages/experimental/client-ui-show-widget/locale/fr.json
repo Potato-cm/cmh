@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Moteur de rendu des widgets",
+    "description": "Affiche les fragments de widget acceptés dans un cadre isolé au sein de la ligne de conversation."
+  }
+}

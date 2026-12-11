@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Widget renderer",
+    "description": "Render accepted widget fragments in a sandboxed frame inside the conversation row."
+  }
+}

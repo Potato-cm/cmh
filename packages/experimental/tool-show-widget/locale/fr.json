@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Widgets intégrés",
+    "description": "Fournit à l’agent deux outils qui chargent le guide de conception des widgets et affichent des fragments HTML ou SVG directement dans la conversation."
+  }
+}

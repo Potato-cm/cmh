@@ -1,0 +1,40 @@
+# Bilingual-pair consistency record for 2026-12-10-workbuddy-show-widget-tool.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/proposed/feature/2026-12-10-workbuddy-show-widget-tool.md
+/agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool:
+  en: fbc6155888ba90bf
+  zh: 41086a1cf85cc6ef
+/agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/problem:
+  en: b80b824e0f7e5dc2
+  zh: 74860baa34e8393c
+/agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/proposal:
+  en: 8b5d6e94ba5e7a9d
+  zh: a3c7aaac90ac5e82
+/agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/compatibility-boundary:
+  en: 8bdee6786fc4c765
+  zh: c8d6acc883de930f
+/agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/tool-and-payload-contract:
+  en: 5c88fffe4dfcc071
+  zh: a8e39e0d9dc0dee0
+/agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/prompt-and-guidance-tool:
+  en: a10e8b1105a644fe
+  zh: b1b458b565b0ebe4
+/agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/widget-protocol:
+  en: 2f3523ae56832fd5
+  zh: 96b66f6c92335eea
+/agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/security-boundary:
+  en: c38b0455fd9b1874
+  zh: 247436839a3085df
+/agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/package-layout:
+  en: 7ab5e37891de5b4b
+  zh: df5439bf5ae2806e
+/agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/alternatives-considered:
+  en: e2b254c9d78c6225
+  zh: 2607f2b0f3a26921
+/agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/acceptance-criteria:
+  en: 21bfe1c697cf5603
+  zh: 62e9feb16cee1ddc
+/agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/risks:
+  en: 616b0caa61a731e7
+  zh: c986b7b7e409ab61

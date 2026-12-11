@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Widget-Renderer",
+    "description": "Zeigt angenommene Widget-Fragmente in einem abgeschotteten Rahmen innerhalb der Gesprächszeile an."
+  }
+}
