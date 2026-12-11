@@ -7,6 +7,7 @@ const base = {
   maxHeight: 640,
   theme: 'light' as const,
   palette: { '--color-text-primary': 'rgb(0, 0, 0)', '--dsw-alias-label-primary': 'rgb(0, 0, 0)' },
+  streaming: false,
 }
 
 describe('widget sandbox document', () => {
@@ -30,10 +31,22 @@ describe('widget sandbox document', () => {
     expect(html).not.toContain('</style><script>')
   })
 
-  it('injects the local Chart.js source only for canvas fragments', () => {
-    const html = buildSandboxHtml({ ...base, code: '<canvas id="chart"></canvas>', chartSource: 'window.Chart = function Chart() {}' })
-    expect(html).toContain('window.Chart = function Chart() {}')
-    expect(html).not.toContain('<script src=')
+  it('admits the asset origin only when the payload offers a chart URL', () => {
+    const plain = buildSandboxHtml(base)
+    expect(plain).toContain("script-src 'unsafe-inline';")
+    const served = buildSandboxHtml({ ...base, origin: 'https://app.example', chartUrl: 'https://app.example/chart.umd.js' })
+    expect(served).toContain("script-src 'unsafe-inline' https://app.example;")
+    // The library is fetched by the sandbox, so the document itself stays small.
+    expect(served).not.toContain('Chart.js v4')
+    expect(served.length).toBeLessThan(plain.length + 200)
+  })
+
+  it('fetches the chart asset only for a fragment that draws with it', () => {
+    const html = buildSandboxHtml({ ...base, origin: 'https://app.example', chartUrl: 'https://app.example/chart.umd.js' })
+    expect(html).toContain('library.src = payload.chartUrl')
+    expect(html).toContain('needsChart(code) ? chartLibrary() : Promise.resolve()')
+    // An inline fallback keeps charts working where no addressable origin exists.
+    expect(html).toContain('inline.textContent = payload.chartSource')
   })
 
   it('escapes a closing script sequence in the widget payload', () => {
@@ -53,6 +66,31 @@ describe('widget sandbox document', () => {
     const html = buildSandboxHtml(base)
     expect(html).toContain("root.querySelectorAll('script')")
     expect(html).toContain('live.textContent = original.textContent')
+  })
+
+  it('renders a streamed prefix without running its scripts, and settles once', () => {
+    const html = buildSandboxHtml(base)
+    expect(html).toContain("data.type === 'widget:update') render(String(data.code || ''), false)")
+    expect(html).toContain("data.type === 'widget:finalize') render(String(data.code || ''), true)")
+    // The mounted fragment keeps the mode it was mounted with; the first push only follows a stream.
+    expect(html).toContain('render(payload.code, !payload.streaming)')
+    expect(buildSandboxHtml({ ...base, streaming: true })).toContain('"streaming":true')
+  })
+
+  it('drops a half-written tag from a streamed prefix', () => {
+    const html = buildSandboxHtml(base)
+    expect(html).toContain('root.innerHTML = trimOpenTag(code);')
+    expect(html).toContain('code.slice(0, open)')
+  })
+
+  it('answers a host handshake it missed while opening', () => {
+    const html = buildSandboxHtml(base)
+    expect(html).toContain("data.type === 'widget:host-ready') post('widget:ready', {})")
+  })
+
+  it('pauses height reports while a replacement is in flight', () => {
+    const html = buildSandboxHtml(base)
+    expect(html).toContain('if (!heightReady) return;')
   })
 
   it('sizes the fragment graphic from its viewBox ratio for the current width', () => {

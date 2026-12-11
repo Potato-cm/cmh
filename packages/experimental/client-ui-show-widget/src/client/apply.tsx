@@ -8,14 +8,12 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
 import type { WidgetRenderConfig } from '../types.ts'
 import { de, en, es, fr, ja, NS, pt, ru, zh } from './locales.ts'
-import { resolvePalette } from './palette.ts'
 import { WidgetNodeView } from './WidgetNodeView.tsx'
 import { widgetConversationDefinition } from './widget-node.ts'
 
-/** Palette state the sandbox mirrors: the host scheme plus every resolved token. */
+/** Scheme the sandbox mirrors; colors are resolved from the live document when a frame is built. */
 export interface WidgetThemeState {
   readonly scheme: 'light' | 'dark'
-  readonly palette: Readonly<Record<string, string>>
 }
 
 export const name = 'client-ui-show-widget'
@@ -29,12 +27,13 @@ export function apply(ctx: Context, config: SyncedConfig<WidgetRenderConfig>): v
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'client-ui-show-widget: dictionaries')
   const theme = createSnapshotStore<WidgetThemeState>({
     scheme: ctx.theme.getTheme().active.colorScheme,
-    palette: resolvePalette(),
   })
-  // The presenter writes the palette onto the document after this event, so colors are read next frame.
+  // The presenter writes the tokens onto the document after this event, so a frame reads them next
+  // frame. Only the scheme is kept here: the palette is resolved from the live document whenever a
+  // sandbox document is built, so a widget never inherits colors captured before the theme settled.
   ctx.effect(() => ctx.on('theme/change', (snapshot) => {
     requestAnimationFrame(() => {
-      theme.set({ scheme: snapshot.active.colorScheme, palette: resolvePalette() })
+      theme.set({ scheme: snapshot.active.colorScheme })
     })
   }), 'client-ui-show-widget: theme changes')
   ctx.uiConversation.events.register(widgetConversationDefinition)

@@ -1,12 +1,13 @@
-/** Turn-level rendering of one settled widget, in a sandboxed iframe the process disclosure never hides. */
+/** Turn-level rendering of one widget, in a sandboxed iframe the process disclosure never hides. */
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { SyncedConfigRef } from '@deepseek-ai/dsh-client-config/types'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { WidgetThemeState } from './apply.tsx'
 import { attachWidgetBridge, type WidgetBridge } from './bridge-core.ts'
-import { chartSourceFor } from './chart.ts'
+import { chartLibrary } from './chart.ts'
 import { NS } from './locales.ts'
+import { resolvePalette } from './palette.ts'
 import { buildSandboxHtml, type SandboxPayload } from './sandbox.ts'
 
 /** Frame height and capture deadline while the Host sends none; equal the Host schema defaults. */
@@ -25,12 +26,16 @@ export type WidgetNodeViewProps =
   & PropsLocale<typeof NS>
   & InjectFace<WidgetRenderLimits>
 
-/** Render one settled widget as inline content rather than a collapsible process row. */
+/** Render one widget as inline content rather than a collapsible process row. */
 export const WidgetNodeView = memo(function WidgetNodeView({
   node, t, theme, maxFrameHeight, captureTimeoutMs,
 }: WidgetNodeViewProps) {
   const data = node.data
-  const { scheme, palette } = useSyncExternalStore(theme.subscribe, theme.getSnapshot)
+  const { scheme } = useSyncExternalStore(theme.subscribe, theme.getSnapshot)
+  // Read the host tokens when the document is built instead of trusting a snapshot taken at boot:
+  // the app settles its theme after plugins load, so an early read paints every sandbox in the
+  // wrong scheme — dark rectangles with dark text on a light page.
+  const palette = useMemo(() => resolvePalette(), [scheme])
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const bridgeRef = useRef<WidgetBridge | null>(null)
   const [height, setHeight] = useState(120)
@@ -38,14 +43,28 @@ export const WidgetNodeView = memo(function WidgetNodeView({
   const title = data.title === data.callId ? t('widget.fallbackTitle', { id: data.callId }) : data.title
   const maxHeight = maxFrameHeight.get() ?? ABSENT_MAX_FRAME_HEIGHT
   const captureDeadlineMs = captureTimeoutMs.get() ?? ABSENT_CAPTURE_TIMEOUT_MS
-  const payload = useMemo<SandboxPayload>(() => ({
+  // The document is mounted once: a streamed widget hands its growing fragment to the sandbox over
+  // the bridge, because rebuilding the document per delta would reload the frame and restart it.
+  const [mounted] = useState(() => ({
     code: data.code,
-    title,
+    title: data.title,
+    streaming: data.streaming,
+    chart: chartLibrary(),
+  }))
+  // Nothing the call settles into may change the document identity: the title the Tool records and
+  // the streaming flag both flip at that moment, and a rebuild would drop the frame mid-turn — right
+  // when the final fragment arrives.
+  const payload = useMemo<SandboxPayload>(() => ({
+    code: mounted.code,
+    title: mounted.title,
     maxHeight,
     theme: scheme,
     palette,
-    chartSource: chartSourceFor(data.code),
-  }), [data.code, title, maxHeight, scheme, palette])
+    streaming: mounted.streaming,
+    origin: mounted.chart.origin,
+    chartUrl: mounted.chart.url,
+    chartSource: mounted.chart.source,
+  }), [mounted, maxHeight, scheme, palette])
   const srcDoc = useMemo(() => buildSandboxHtml(payload), [payload])
 
   // A rebuilt document measures from scratch, so the frame shrinks back before the first report.
@@ -67,6 +86,12 @@ export const WidgetNodeView = memo(function WidgetNodeView({
       bridge.dispose()
     }
   }, [payload, captureDeadlineMs])
+
+  // Swap the fragment on every delta; the last one arrives with `streaming: false` and runs scripts,
+  // which is also when the sandbox decides whether the fragment draws with a chart library.
+  useEffect(() => {
+    bridgeRef.current?.push(data.code, data.streaming)
+  }, [data.code, data.streaming, srcDoc])
 
   // One bordered card holds the visual, and nothing else: no header, no title row. The title stays
   // the frame's accessible name, and only an error adds a row above the card.

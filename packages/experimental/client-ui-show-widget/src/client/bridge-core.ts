@@ -15,6 +15,8 @@ export interface WidgetBridgeOptions {
 
 export interface WidgetBridge {
   handleLoad(): void
+  /** Replace the fragment; a streamed prefix arrives without running its scripts. */
+  push(code: string, streaming: boolean): void
   capture(): Promise<CaptureResult>
   dispose(): void
 }
@@ -26,16 +28,28 @@ export function attachWidgetBridge(
 ): WidgetBridge {
   let disposed = false
   let ready = false
+  let content: { code: string; streaming: boolean } = { code: payload.code, streaming: payload.streaming }
+  let sent: string | undefined
 
   const post = (type: string, data: Record<string, unknown> = {}) => {
     iframe.contentWindow?.postMessage({ type, ...data }, '*')
   }
   const capture = createCaptureHandle(post, options.captureTimeoutMs, () => disposed)
+  // Each delta republishes the fragment; identical content must not reach the sandbox again, or it
+  // would re-render the document for nothing.
+  const settle = (next: { code: string; streaming: boolean }) => {
+    content = next
+    const stamp = `${next.streaming ? 'stream' : 'final'}:${next.code}`
+    if (stamp === sent) return
+    sent = stamp
+    post(next.streaming ? 'widget:update' : 'widget:finalize', { code: next.code })
+  }
   const sendContent = () => {
     post('widget:host-ready', { maxHeight: payload.maxHeight })
-    post('widget:update', { code: payload.code, phase: 'update' })
-    post('widget:finalize', { code: payload.code, phase: 'finalize' })
     post('widget:theme', { theme: payload.theme })
+    // A document that just loaded never received the previous posts, whatever they carried.
+    sent = undefined
+    settle(content)
   }
 
   const onMessage = (event: MessageEvent) => {
@@ -78,8 +92,16 @@ export function attachWidgetBridge(
   window.addEventListener('message', onMessage)
   return {
     handleLoad() {
-      if (!disposed) post('widget:host-ready', { maxHeight: payload.maxHeight })
+      if (disposed) return
+      post('widget:host-ready', { maxHeight: payload.maxHeight })
     },
+    push(code, streaming) {
+      if (disposed) return
+      content = { code, streaming }
+      // Before the handshake the document has no listener yet; `sendContent` delivers this state.
+      if (ready) settle(content)
+    },
+
     capture() {
       return capture.request()
     },

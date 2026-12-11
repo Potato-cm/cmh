@@ -5,10 +5,30 @@ export interface SandboxPayload {
   readonly theme: 'light' | 'dark'
   /** Resolved host palette custom properties, injected into the sandbox document. */
   readonly palette: Readonly<Record<string, string>>
+  /** Whether the mounted fragment is still a streamed prefix, whose scripts must not run yet. */
+  readonly streaming: boolean
+  /** Host origin the chart asset is served from, allowed by the document's `script-src`. */
+  readonly origin?: string | undefined
+  /** Absolute URL of the vendored chart library, fetched by the sandbox only for chart fragments. */
+  readonly chartUrl?: string | undefined
+  /** Same library as source, for documents whose origin cannot be addressed (no usable origin). */
   readonly chartSource?: string | undefined
 }
 
-const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; font-src 'none'"
+/** An origin a document may load the chart asset from, and nothing wider. */
+const SAFE_ORIGIN = /^https?:\/\/[^"'<>\s]+$/iu
+
+/**
+ * Policy of one sandbox document. Inline scripts are always allowed; the host origin joins
+ * `script-src` only when a chart asset URL is offered, so a document without one keeps a policy
+ * that names no network location at all.
+ * @param origin - host origin to admit, or undefined when the payload carries no URL.
+ * @returns the Content-Security-Policy value.
+ */
+function contentSecurityPolicy(origin: string | undefined): string {
+  const scripts = origin === undefined || !SAFE_ORIGIN.test(origin) ? "'unsafe-inline'" : `'unsafe-inline' ${origin}`
+  return `default-src 'none'; script-src ${scripts}; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; font-src 'none'`
+}
 
 /** One custom property declaration, filtered so a value can never close the style element. */
 const SAFE_DECLARATION = /^[#a-z0-9(),.%\s/-]+$/iu
@@ -27,20 +47,27 @@ function declarations(palette: Readonly<Record<string, string>>): string {
 }
 
 export function buildSandboxHtml(payload: SandboxPayload): string {
-  const { chartSource, ...serializable } = payload
-  const json = escapeJson(JSON.stringify(serializable))
-  const chart = chartSource === undefined
-    ? ''
-    : `<script>${chartSource.replace(/<\/script/gi, '<\\/script')}</script>`
-  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${CSP}"><style>:root{${declarations(payload.palette)}}html,body{margin:0;padding:0;background:transparent;color:var(--color-text-primary,#222);font:13px/1.6 system-ui,sans-serif}html{overflow:hidden}#root{min-height:1px}#root>svg{display:block;width:100%;max-width:100%;height:auto}</style></head><body><div id="root"></div><script id="payload" type="application/json">${json}</script>${chart}<script>
+  // The library travels inside the payload, which is only data until the sandbox decides to run it:
+  // a document that never names a chart executes nothing, and `escapeJson` keeps the library's own
+  // markup from closing the element the payload sits in.
+  const json = escapeJson(JSON.stringify(payload))
+  // Documents only name a network location when the payload offers one, so a widget never reaches a
+  // host that serves no chart asset; the payload's copy of the library covers that case.
+  const policy = contentSecurityPolicy(payload.chartUrl === undefined ? undefined : payload.origin)
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${policy}"><style>:root{${declarations(payload.palette)}}html,body{margin:0;padding:0;background:transparent;color:var(--color-text-primary,#222);font:13px/1.6 system-ui,sans-serif}html{overflow:hidden}#root{min-height:1px}#root>svg{display:block;width:100%;max-width:100%;height:auto}</style></head><body><div id="root"></div><script id="payload" type="application/json">${json}</script><script>
 (function(){
   var root = document.getElementById('root');
   var payload = JSON.parse(document.getElementById('payload').textContent || '{}');
   // Parsing a fragment never runs it. A widget's behavior — a Chart.js chart, an interactive
   // control — lives in its inline scripts, so each one is re-created as a live script, in document
-  // order, after the markup is in place.
-  function render(code){
-    root.innerHTML = code;
+  // order, after the markup is in place. Only the settled fragment may run them: a streamed prefix
+  // is half a program, and re-running it per delta would restart whatever it drew.
+  var lastRendered = null;
+  var lastExecuted = false;
+  // Height reports pause while a replacement is in flight and resume once it settles.
+  var heightReady = true;
+  var renderGeneration = 0;
+  function runScripts(){
     var scripts = root.querySelectorAll('script');
     for (var index = 0; index < scripts.length; index++) {
       var original = scripts[index];
@@ -52,7 +79,6 @@ export function buildSandboxHtml(payload: SandboxPayload): string {
       original.parentNode.replaceChild(live, original);
     }
   }
-  render(payload.code);
   document.documentElement.dataset.theme = payload.theme;
   function post(type, data){ parent.postMessage(Object.assign({ type: type }, data || {}), '*'); }
   document.addEventListener('click', function(event){
@@ -115,11 +141,78 @@ export function buildSandboxHtml(payload: SandboxPayload): string {
     return Math.max(1, Math.ceil(tallest));
   }
   function measure(){
+    // A replacement in flight publishes half-built layout; reporting it makes the frame flicker
+    // between the old and new height, so the next report waits for the fragment to settle.
+    if (!heightReady) return;
     fitSvg();
     var content = contentHeight();
     // A fragment taller than the configured ceiling keeps its overflow reachable instead of being cut.
     document.documentElement.style.overflow = content > payload.maxHeight ? 'auto' : 'hidden';
     post('widget:resize', { height: Math.min(content, payload.maxHeight) });
+  }
+  // A streamed prefix can stop inside a tag, leaving half its attributes written. The parser would
+  // complete the element with defaults — a rect drawn black because its fill never arrived — so the
+  // open tag is dropped until the call finishes writing it.
+  function trimOpenTag(code){
+    var close = code.lastIndexOf('>');
+    var open = code.lastIndexOf('<');
+    return open > close ? code.slice(0, open) : code;
+  }
+  var chartLoading = null;
+  // A fragment that draws with a chart library waits for it: the library is fetched once per frame,
+  // from the host asset URL, and only when the finished fragment actually names a chart.
+  function chartLibrary(){
+    if (window.Chart) return Promise.resolve();
+    if (payload.chartUrl) {
+      if (chartLoading === null) {
+        chartLoading = new Promise(function(resolve){
+          var library = document.createElement('script');
+          library.src = payload.chartUrl;
+          library.onload = resolve;
+          // A missing library must not strand the fragment: the chart stays absent, everything else paints.
+          library.onerror = resolve;
+          document.head.appendChild(library);
+        });
+      }
+      return chartLoading;
+    }
+    if (payload.chartSource) {
+      var inline = document.createElement('script');
+      inline.textContent = payload.chartSource;
+      document.head.appendChild(inline);
+      return Promise.resolve();
+    }
+    return Promise.resolve();
+  }
+  function needsChart(code){ return /<canvas\\b|new\\s+Chart\\s*\\(/i.test(code); }
+  // Report the height of the fragment that just replaced the previous one, unless it was replaced again.
+  function settleHeight(generation, delay){
+    setTimeout(function(){
+      if (generation !== renderGeneration) return;
+      heightReady = true;
+      remeasure();
+    }, delay);
+  }
+  // Replace the fragment, then report the height it settles at. A streamed prefix swaps in without
+  // its scripts, so the drawing grows as the call writes it and takes effect only once it is whole.
+  function render(code, executeScripts){
+    if (code === lastRendered && executeScripts === lastExecuted) return;
+    lastRendered = code;
+    lastExecuted = executeScripts;
+    heightReady = false;
+    var generation = ++renderGeneration;
+    if (!executeScripts) {
+      root.innerHTML = trimOpenTag(code);
+      settleHeight(generation, 10);
+      return;
+    }
+    var library = needsChart(code) ? chartLibrary() : Promise.resolve();
+    library.then(function(){
+      if (generation !== renderGeneration) return;
+      root.innerHTML = code;
+      runScripts();
+      settleHeight(generation, 50);
+    });
   }
   function remeasure(){
     measure();
@@ -158,10 +251,9 @@ export function buildSandboxHtml(payload: SandboxPayload): string {
   window.addEventListener('message', function(event){
     var data = event.data;
     if (!data || typeof data !== 'object') return;
-    if (data.type === 'widget:update' || data.type === 'widget:finalize') {
-      render(String(data.code || ''));
-      remeasure();
-    }
+    if (data.type === 'widget:update') render(String(data.code || ''), false);
+    else if (data.type === 'widget:finalize') render(String(data.code || ''), true);
+    else if (data.type === 'widget:host-ready') post('widget:ready', {});
     else if (data.type === 'widget:theme') {
       document.documentElement.dataset.theme = data.theme === 'dark' ? 'dark' : 'light';
       remeasure();
@@ -170,6 +262,8 @@ export function buildSandboxHtml(payload: SandboxPayload): string {
     else if (data.type === 'widget:capture') capture(data.requestId);
   });
   window.addEventListener('load', function(){ post('widget:ready', {}); remeasure(); });
+  // The document opens with the fragment the host mounted it for; later arguments arrive as updates.
+  render(payload.code, !payload.streaming);
   post('widget:ready', {});
 })();
 <\/script></body></html>`

@@ -5,7 +5,9 @@ import { clientBundle } from '../../client/tsdown.client.ts'
 
 const base = clientBundle(import.meta.dirname, ['lib/types/index.js'], { hostPhase: true })
 const chartRawId = '\0dsh-chart-js-raw'
-const chartSource = readFileSync(join(import.meta.dirname, 'src/client/vendor/chart.umd.js'), 'utf8')
+// The same file the module server publishes as a package asset: documents fetch it when the page has
+// an origin, and this copy is only the fallback for documents that cannot.
+const chartSource = readFileSync(join(import.meta.dirname, 'assets/chart.umd.js'), 'utf8')
 
 const chartRawPlugin = {
   name: 'dsh-chart-js-raw',
