@@ -1,6 +1,7 @@
 workflow:
   rules:
     - if: '$CI_COMMIT_TAG =~ /^python-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$/'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
     - when: never
 
 stages:
@@ -12,6 +13,8 @@ variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 .python-tools:
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^python-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$/'
   before_script:
     - python3 -m venv .ci-python
     - . .ci-python/bin/activate
@@ -153,6 +156,8 @@ runtime-windows-x64:
     expire_in: 1 week
 
 publish-python:
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^python-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$/'
   stage: publish
   tags: [linux-x64]
   resource_group: python-release
@@ -189,3 +194,38 @@ publish-python:
     - export TWINE_PASSWORD="$CI_JOB_TOKEN"
     - export TWINE_REPOSITORY_URL="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/pypi"
     - python -m twine upload --non-interactive release/*/*.whl || { echo 'Publish failed. GitLab does not overwrite an existing version; create a new python-v<repository-version> tag.'; exit 1; }
+
+windows-desktop-package:
+  stage: build
+  tags: [windows-x64]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+  script:
+    - |
+      @'
+      DSH_DESKTOP_APP_ID=com.deepseek.harness
+      DSH_DESKTOP_AUTO_UPDATE_ENV=test
+      DOWNLOAD_TEST_ORIGIN=https://example.com
+      DOWNLOAD_TEST_RELEASE_ID=00000000000000000000000000000000
+      DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN=https://example.com
+      DSH_DESKTOP_MANDATORY_UPDATE_CONFIG={"allowedAuthOrigins":["https://example.com"]}
+      '@ | Set-Content -Encoding utf8 .env.windows
+    - |
+      $required = '24.22.3'
+      $current = try { (node --version) -replace '^v', '' } catch { '' }
+      if ($current -ne $required) {
+        $zip = Join-Path $env:TEMP "node-v$required-win-x64.zip"
+        Invoke-WebRequest "https://nodejs.org/dist/v$required/node-v$required-win-x64.zip" -OutFile $zip
+        Expand-Archive $zip -DestinationPath (Join-Path $env:TEMP "node-$required") -Force
+        $env:PATH = "$(Join-Path $env:TEMP "node-$required\node-v$required-win-x64");$env:PATH"
+      }
+      node --version
+    - corepack enable
+    - corepack prepare pnpm@11.28.5 --activate
+    - pnpm install --frozen-lockfile
+    - pnpm run package:desktop:win:x64:unsigned
+  artifacts:
+    paths:
+      - apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/*
+    expire_in: 1 week
