@@ -1,7 +1,7 @@
 vi.mock('../src/web-document.ts', () => ({
   serveWebDocument: vi.fn(), forwardWebRequest: vi.fn(), removeLegacyHostCookies: async () => {},
 }))
-/** Welcome startup uses the Host before transitioning to the workspace. */
+/** Startup enters the workspace directly; welcome is a later re-authentication surface. */
 
 import { afterEach, expect, it, vi } from 'vitest'
 import type { BrowserWindowConstructorOptions } from 'electron'
@@ -178,7 +178,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it.each([false, true])('starts welcome onboarding without carrying update focus into login or skip (Windows update=%s)', async (updated) => {
+it.each([false, true])('enters workspace on startup and opens welcome on sign-out (Windows update=%s)', async (updated) => {
   vi.resetModules()
   vi.clearAllMocks()
   state.preference = 'zh'
@@ -211,29 +211,40 @@ it.each([false, true])('starts welcome onboarding without carrying update focus 
   }
   await import('../src/main.ts')
   await vi.waitFor(() => { expect(state.beforeRead).toHaveBeenCalledOnce() })
+  reading.resolve(undefined)
   try {
-    activate()
-    expect(state.showWorkspace).not.toHaveBeenCalled()
-    reading.resolve(undefined)
-    await vi.waitFor(() => { expect(state.beforeWelcome).toHaveBeenCalledOnce() })
-    activate()
-    expect(state.showWorkspace).not.toHaveBeenCalled()
+    await vi.waitFor(() => { expect(state.showWorkspace).toHaveBeenCalledOnce() })
+    expect(state.loadWorkspace).toHaveBeenCalledExactlyOnceWith('dsh-app://app/')
+    expect(state.beforeWelcome).not.toHaveBeenCalled()
   } finally {
-    reading.resolve(undefined)
     loading.resolve(undefined)
   }
-  await vi.waitFor(() => { expect(state.operations).toBeDefined() })
   expect(state.startHost).toHaveBeenCalledOnce()
-  expect(state.loadWorkspace).toHaveBeenCalledExactlyOnceWith('dsh-app://app/')
-  expect(state.showWorkspace).not.toHaveBeenCalled()
+  // Update focus is consumed by the direct startup entry, not replayed by a later login or skip.
+  if (updated) {
+    expect(state.moveTopWorkspace).toHaveBeenCalledOnce()
+    expect(state.focusWorkspace).toHaveBeenCalledOnce()
+  } else {
+    expect(state.moveTopWorkspace).not.toHaveBeenCalled()
+    expect(state.focusWorkspace).not.toHaveBeenCalled()
+  }
   state.loadWorkspace.mockClear()
-  expect(state.welcomeLocale).toMatchObject({ id: 'zh-CN' })
-  expect(await state.operations!.takeNotice()).toBeUndefined()
-  expect(state.dialogLocale!().id).toBe('zh-CN')
+  state.showWorkspace.mockClear()
+  state.moveTopWorkspace.mockClear()
+  state.focusWorkspace.mockClear()
   const attemptId = 'login' as NonNullable<AccountView['attempt']>['id']
   const account: AccountView = { status: 'signed-out', links: { usageUrl: '', topUpUrl: '' },
     attempt: { id: attemptId, phase: 'waiting-browser', authorizeUrl: 'https://example.test/login' } }
   state.accountState.mockResolvedValue(account)
+  // A signed-out transition re-opens welcome, where the remaining onboarding operations run.
+  state.accountListener!({ status: 'signed-out', attempt: null, links: { usageUrl: '', topUpUrl: '' } })
+  state.accountListener!({ status: 'credential-stored', attempt: null, links: { usageUrl: '', topUpUrl: '' } })
+  state.accountListener!({ status: 'signed-out', attempt: null, links: { usageUrl: '', topUpUrl: '' } })
+  await vi.waitFor(() => { expect(state.beforeWelcome).toHaveBeenCalledOnce() })
+  await vi.waitFor(() => { expect(state.operations).toBeDefined() })
+  expect(state.welcomeLocale).toMatchObject({ id: 'zh-CN' })
+  expect(await state.operations!.takeNotice()).toBeUndefined()
+  expect(state.dialogLocale!().id).toBe('zh-CN')
   await state.operations!.copySignInLink(attemptId)
   expect(state.copy).toHaveBeenCalledExactlyOnceWith('https://example.test/login?theme=light')
   state.nativeTheme.shouldUseDarkColors = true
