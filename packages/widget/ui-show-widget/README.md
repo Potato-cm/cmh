@@ -1,5 +1,5 @@
 ---
-description: "Experimental browser renderer for inline sandboxed HTML/SVG widgets produced by show_widget."
+description: "Browser renderer for inline sandboxed HTML/SVG widgets produced by show_widget."
 kind: "package-reference"
 ---
 
@@ -15,6 +15,7 @@ This Client plugin renders settled `show_widget` tool results as inline sandboxe
 
 - [Use this package](#use-this-package)
 - [Understand the implementation](#understand-the-implementation)
+- [Dev Note](#dev-note)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 -----
@@ -57,6 +58,18 @@ A `show_widget` call renders the recorded `code` from `tool/call.arguments` in a
 | [`src/client/sandbox.ts`](src/client/sandbox.ts) | CSP document builder |
 | [`src/client/bridge-core.ts`](src/client/bridge-core.ts) | Core message bridge |
 | [`src/types.ts`](src/types.ts) | Render limits shared with the Host [`Config`](src/index.ts) schema |
+
+</details>
+
+-----
+
+<a id="dev-note"></a>
+## Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+The shipped Web profile mounts this renderer beside the paired tool package; the renderer reads only recorded tool facts.
 
 </details>
 

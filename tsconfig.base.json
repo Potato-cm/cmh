@@ -516,6 +516,10 @@
       // The MoMA adapter's npm name carries the `llm-` infix while its directory does not.
       "@deepseek-ai/dsh-llm-moma": ["./packages/llm/mobilework-moma/src"],
       "@deepseek-ai/dsh-llm-moma/src/*": ["./packages/llm/mobilework-moma/src/*"],
+      // The widget renderer's npm name carries the client-ui prefix while its
+      // directory does not, so the generated region cannot map it.
+      "@deepseek-ai/dsh-client-ui-show-widget": ["./packages/widget/ui-show-widget/src"],
+      "@deepseek-ai/dsh-client-ui-show-widget/client": ["./packages/widget/ui-show-widget/src/client/index.ts"],
       // BEGIN generated package aliases — pnpm run gen-tsconfig-paths
       "@deepseek-ai/dsh-acp": ["./packages/acp/acp/src"],
       "@deepseek-ai/dsh-acp-app": ["./packages/bundle/acp-app/src"],
@@ -539,7 +543,6 @@
       "@deepseek-ai/dsh-brand": ["./packages/util/brand/src"],
       "@deepseek-ai/dsh-chunked-list": ["./packages/util/chunked-list/src"],
       "@deepseek-ai/dsh-client-ui-read-aloud": ["./packages/experimental/client-ui-read-aloud/src"],
-      "@deepseek-ai/dsh-client-ui-show-widget": ["./packages/experimental/client-ui-show-widget/src"],
       "@deepseek-ai/dsh-cmdline": ["./packages/boot/cmdline/src"],
       "@deepseek-ai/dsh-command-compact": ["./packages/compaction/command-compact/src"],
       "@deepseek-ai/dsh-command-feedback": ["./packages/feedback/command-feedback/src"],
@@ -721,7 +724,7 @@
       "@deepseek-ai/dsh-tool-session-control": ["./packages/session/tool-session-control/src"],
       "@deepseek-ai/dsh-tool-session-list": ["./packages/session-query/tool-session-list/src"],
       "@deepseek-ai/dsh-tool-session-query": ["./packages/experimental/tool-session-query/src"],
-      "@deepseek-ai/dsh-tool-show-widget": ["./packages/experimental/tool-show-widget/src"],
+      "@deepseek-ai/dsh-tool-show-widget": ["./packages/widget/tool-show-widget/src"],
       "@deepseek-ai/dsh-tool-skill": ["./packages/skill/tool-skill/src"],
       "@deepseek-ai/dsh-tool-str-replace-editor": ["./packages/fs/tool-str-replace-editor/src"],
       "@deepseek-ai/dsh-tool-subagent": ["./packages/subagent/tool-subagent/src"],

@@ -6,6 +6,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** Callbacks and timeout used by one widget iframe bridge. */
 export interface WidgetBridgeOptions {
   onResize(height: number): void
   onError(message: string): void
@@ -13,6 +14,7 @@ export interface WidgetBridgeOptions {
   captureTimeoutMs: number
 }
 
+/** Message bridge owned by one widget iframe. */
 export interface WidgetBridge {
   handleLoad(): void
   /** Replace the fragment; a streamed prefix arrives without running its scripts. */
@@ -21,6 +23,13 @@ export interface WidgetBridge {
   dispose(): void
 }
 
+/**
+ * Attach the message bridge to one sandboxed frame.
+ * @param iframe - target sandboxed frame.
+ * @param payload - replayable widget data.
+ * @param options - callbacks and timeout for resize, errors, and capture.
+ * @returns the attached bridge, disposable with the frame.
+ */
 export function attachWidgetBridge(
   iframe: HTMLIFrameElement,
   payload: SandboxPayload,

@@ -1,8 +1,7 @@
-# Test-only composition: mount the experimental inline widget renderer over the
-# shipped Web surface beside a one-tool demo preset, so a session can call
-# show_widget and render its result. No shipped profile mounts these packages
-# (default-product isolation forbids it), so this overlay is the only real-Web
-# composition that renders them.
+# Test-only composition: mount the inline widget renderer over the shipped Web
+# surface beside a one-tool demo preset, so a session can call show_widget and
+# render its result. The shipped profile already mounts the renderer and tools;
+# this overlay isolates a single tools-only preset for the rendering test.
 #
 # The tool row lives inside the preset, not at the root: the Web surface moves
 # every model-facing tool behind agent presets, and a root registration is

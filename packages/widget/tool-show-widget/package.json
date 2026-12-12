@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-tool-show-widget",
-  "description": "Experimental model-facing tools for inline sandboxed HTML/SVG widgets",
+  "description": "Model-facing tools for inline sandboxed HTML/SVG widgets",
   "version": "0.2.3-alpha.3",
   "publishConfig": {
     "access": "public"
@@ -8,7 +8,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
-    "directory": "packages/experimental/tool-show-widget"
+    "directory": "packages/widget/tool-show-widget"
   },
   "type": "module",
   "main": "lib/index.js",

@@ -1,7 +1,14 @@
+/** Allowlisted design-guidance modules. */
 export const GUIDANCE_MODULES = ['diagram', 'mockup', 'interactive', 'art', 'chart'] as const
 
+/** One allowlisted design-guidance module. */
 export type GuidanceModule = typeof GUIDANCE_MODULES[number]
 
+/**
+ * Normalize model-supplied modules into the allowlist.
+ * @param input - string or array of requested module names.
+ * @returns normalized modules in allowlist order.
+ */
 export function parseModules(input: string | readonly string[]): GuidanceModule[] {
   const values = typeof input === 'string'
     ? input.trim().startsWith('[')
@@ -116,6 +123,11 @@ const SECTIONS: Record<GuidanceModule, string> = {
   chart: CHART,
 }
 
+/**
+ * Compose design guidance for the selected modules.
+ * @param modules - selected guidance modules.
+ * @returns composed guidance text.
+ */
 export function buildGuidance(modules: readonly GuidanceModule[]): string {
   const selected = modules.length === 0 ? ['diagram' as GuidanceModule] : [...modules]
   const includeSvg = selected.includes('diagram') || selected.includes('art')

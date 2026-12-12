@@ -1,5 +1,5 @@
 ---
-description: "实验性浏览器渲染器：把 show_widget 产出的内联 HTML/SVG 渲染到沙箱 iframe。"
+description: "浏览器渲染器：把 show_widget 产出的内联 HTML/SVG 渲染到沙箱 iframe。"
 kind: "package-reference"
 ---
 
@@ -7,14 +7,15 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 该 Client 插件把已 settle 的 `show_widget` 工具结果渲染为内联沙箱 iframe。它把每次调用投影为 Turn 级的 `show-widget` Chat Node，因此折叠过程区块不会隐藏图表；随后把记录下来的片段注入严格 CSP 文档，并执行片段自带的内联脚本（解析出的标记本身不会运行），同时实现握手、更新、finalize、主题、尺寸、错误、本地 Chart.js 注入、截图、链接和滚轮消息。文本选中与 `sendMessage` 仍延期。
 
-## Table of Contents
+## 目录
 
 - [Use this package](#use-this-package)
 - [Understand the implementation](#understand-the-implementation)
+- [Dev Note](#dev-note)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 -----
@@ -62,6 +63,18 @@ kind: "package-reference"
 
 -----
 
+<a id="dev-note"></a>
+## 开发备注
+
+<details>
+<summary>维护者工作上下文 — 点击展开</summary>
+
+随包发布的 Web profile 把该渲染器与配对工具包一起挂载；渲染器只读取已记录的工具事实。
+
+</details>
+
+-----
+
 <a id="model-experience"></a>
 ## Model Experience
 
@@ -71,7 +84,6 @@ kind: "package-reference"
 
 无；该包既不组装也不发送提供方请求。
 
-<a id="known-limitations-and-deferred-work"></a>
 ## Known Limitations and Deferred Work
 
 - **仅渲染** — 结果行只渲染已 settle 的 `show_widget` 结果；文本选中、高亮和 `sendMessage` 仍未实现。

@@ -856,7 +856,7 @@ export interface ModelsConfig {
 ## `@deepseek-ai/dsh-client-ui-show-widget`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/experimental/client-ui-show-widget/src/index.ts:7`](../packages/experimental/client-ui-show-widget/src/index.ts)
+- `source`: [`packages/widget/ui-show-widget/src/index.ts:7`](../packages/widget/ui-show-widget/src/index.ts)
 
 ```ts config-catalog
 /** Frame height and capture deadline; the browser receives them through its synced Config. */
@@ -5777,9 +5777,10 @@ export interface Config {
 ## `@deepseek-ai/dsh-tool-show-widget`
 
 - `inject`: `tools` · `systemPrompt`
-- `source`: [`packages/experimental/tool-show-widget/src/config.ts:3`](../packages/experimental/tool-show-widget/src/config.ts)
+- `source`: [`packages/widget/tool-show-widget/src/config.ts:4`](../packages/widget/tool-show-widget/src/config.ts)
 
 ```ts config-catalog
+/** Bounds applied to widget arguments before a tool result is recorded. */
 export interface Config {
   /** Maximum UTF-8 size in bytes of one widget fragment; a larger `code` is rejected as a correctable argument error. */
   maxCodeBytes: number

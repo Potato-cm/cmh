@@ -1,5 +1,5 @@
 ---
-description: "实验性模型工具：加载内联 widget 设计规范并校验用于沙箱渲染的 HTML/SVG 片段。"
+description: "面向模型的工具：加载内联 widget 设计规范并校验用于沙箱渲染的 HTML/SVG 片段。"
 kind: "package-reference"
 ---
 
@@ -7,14 +7,15 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
-`dsh-tool-show-widget` 提供实验性内联 Visualizer 的 Host 半边。它暴露只读设计规范工具 `widget_guidelines`，以及校验原始 HTML/SVG 片段并记录呈现事实的 `show_widget`。挂载该插件后，模型请求会增加一个 Visualizer 系统提示词 section 和两个工具 schema。
+`dsh-tool-show-widget` 提供内联 Visualizer 的 Host 半边。它暴露只读设计规范工具 `widget_guidelines`，以及校验原始 HTML/SVG 片段并记录呈现事实的 `show_widget`。挂载该插件后，模型请求会增加一个 Visualizer 系统提示词 section 和两个工具 schema。
 
-## Table of Contents
+## 目录
 
 - [Use this package](#use-this-package)
 - [Understand the implementation](#understand-the-implementation)
+- [Dev Note](#dev-note)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 -----
@@ -68,6 +69,18 @@ kind: "package-reference"
 
 -----
 
+<a id="dev-note"></a>
+## 开发备注
+
+<details>
+<summary>维护者工作上下文 — 点击展开</summary>
+
+随包发布的 Web profile 在 standard、Cordis 和 PTC preset 中挂载这些工具；minimal preset 保持精简。
+
+</details>
+
+-----
+
 <a id="model-experience"></a>
 ## Model Experience
 
@@ -98,7 +111,7 @@ DSH loads the relevant `widget_guidelines` module before generating output: `dia
 
 #### What the model sees
 
-[tool catalog](../../../docs/tool-catalog.md#deepseek-aidsh-tool-show-widget) 定义 `widget_guidelines` 与 `show_widget`。`widget_guidelines` 接受必填 `modules`，可以是数组、JSON 数组字符串或逗号分隔列表，取值为 `diagram`、`mockup`、`interactive`、`art`、`chart`，返回对应 module 的组合设计规范。`show_widget` 接受必填 `title`、`code`、`loadingMessages`；成功结果形如 `Rendered widget: <归一化标题>`，记录的展示事实包含归一化标题、UTF-8 字节数与解析后的 loading messages。空片段、超出 `maxTitleLength` 的标题、超过 `maxCodeBytes` 的 `code`、超出 `1..maxLoadingMessages` 的 loading messages，以及完整 HTML 文档都会以可修正的 `ToolArgsError` 失败。
+[tool catalog](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-show-widget) 定义 `widget_guidelines` 与 `show_widget`。`widget_guidelines` 接受必填 `modules`，可以是数组、JSON 数组字符串或逗号分隔列表，取值为 `diagram`、`mockup`、`interactive`、`art`、`chart`，返回对应 module 的组合设计规范。`show_widget` 接受必填 `title`、`code`、`loadingMessages`；成功结果形如 `Rendered widget: <归一化标题>`，记录的展示事实包含归一化标题、UTF-8 字节数与解析后的 loading messages。空片段、超出 `maxTitleLength` 的标题、超过 `maxCodeBytes` 的 `code`、超出 `1..maxLoadingMessages` 的 loading messages，以及完整 HTML 文档都会以可修正的 `ToolArgsError` 失败。
 
 #### Token effect
 

@@ -1127,7 +1127,7 @@ Deliveries belong to the calling Session; Web ui-deliverables supplies source-fi
 
 ### `show_widget`
 
-Show visual content — SVG graphics, diagrams, charts, or interactive HTML widgets — that renders inline alongside your text response. Call widget_guidelines before your first show_widget call to load required design guidance. code MUST be a raw SVG/HTML fragment (no <html>/<head>/<body>/<!DOCTYPE>); for SVG use a viewBox starting with "0 0 680 ".
+Show visual content — SVG graphics, diagrams, charts, or interactive HTML widgets — that renders inline alongside your text response. Call widget_guidelines before your first show_widget call to load required design guidance. code MUST be a raw SVG/HTML fragment (no `<html>`/`<head>`/`<body>`/`<!DOCTYPE>`); for SVG use a viewBox starting with "0 0 680 ".
 
 ```json
 {
@@ -1139,7 +1139,7 @@ Show visual content — SVG graphics, diagrams, charts, or interactive HTML widg
     },
     "code": {
       "type": "string",
-      "description": "SVG or HTML code to render. For SVG: raw code starting with <svg> tag. For HTML: raw HTML fragment, do NOT include DOCTYPE, <html>, <head>, or <body> tags."
+      "description": "SVG or HTML code to render. For SVG: raw code starting with `<svg>` tag. For HTML: raw HTML fragment, do NOT include DOCTYPE, `<html>`, `<head>`, or `<body>` tags."
     },
     "loadingMessages": {
       "type": "string",
@@ -1154,7 +1154,7 @@ Show visual content — SVG graphics, diagrams, charts, or interactive HTML widg
 }
 ```
 
-Source: [`packages/experimental/tool-show-widget/src/index.ts`](../packages/experimental/tool-show-widget/src/index.ts)
+Source: [`packages/widget/tool-show-widget/src/index.ts`](../packages/widget/tool-show-widget/src/index.ts)
 
 ### `widget_guidelines`
 
@@ -1185,7 +1185,7 @@ Returns required context for show_widget (CSS variables, colors, typography, lay
 }
 ```
 
-Source: [`packages/experimental/tool-show-widget/src/index.ts`](../packages/experimental/tool-show-widget/src/index.ts)
+Source: [`packages/widget/tool-show-widget/src/index.ts`](../packages/widget/tool-show-widget/src/index.ts)
 
 The paired dsh-client-ui-show-widget Client package renders the accepted fragment in a sandboxed iframe; the tool result carries display facts only, and file delivery stays with dsh-tool-present.
 

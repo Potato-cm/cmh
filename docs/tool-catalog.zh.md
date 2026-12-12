@@ -31,6 +31,7 @@
 | `@deepseek-ai/dsh-tool-bash` | `bash` | `ctx.workingDirectory`、`ctx.tools`、`ctx.shell`、`ctx.systemPrompt`、`ctx.shellEnv`、`ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`、`tool/result` | - | bash 工具是 bash 执行器 seam 面向模型的消费方。组合中有 job 注册表时，每次调用一启动就注册到通用 `ctx.jobs` 运行时，并通过 `job_*` 工具（来自 `@deepseek-ai/dsh-tool-jobs`）收集／停止；没有注册表或 `enableRunInBackground: false` 时，工具注册不带 `run_in_background` 参数的纯前台 schema。 |
 | `@deepseek-ai/dsh-tool-document` | `document_convert`、`document_recalculate`、`document_render` | `ctx.workingDirectory`、`ctx.tools`、`ctx.fs`、`ctx.agents`、`ctx.officeKit`、`ctx.attachments and ctx.llm for document_render` | `tool/call`、`tool/result with rendered image attachments`、`temporary converted files in the Office kit output store` | - | Agent 成功加载 Office 技能后，从下一步起向其声明这些工具；上一次请求头已声明 Office 工具时继续保留。未安装 LibreOffice Kit 时，已声明工具的调用以 Office 服务的 unavailable 错误失败。 |
 | `@deepseek-ai/dsh-tool-present` | `present` | `ctx.workingDirectory`、`ctx.tools`, `ctx.fs`, `ctx.agents` | `tool/call`, `deliverables/presented 在成功的最终结果之后`, `tool/result` | - | 交付归调用方 Session 所有；Web ui-deliverables 提供源文件打开与卡片。 |
+| `@deepseek-ai/dsh-tool-show-widget` | `show_widget`、`widget_guidelines` | `ctx.tools`、`ctx.systemPrompt` | `tool/call`、`tool/result` | - | 配对的 dsh-client-ui-show-widget Client 包在沙箱 iframe 中渲染接受的片段；工具结果只携带展示事实，文件交付仍由 dsh-tool-present 负责。 |
 | `@deepseek-ai/dsh-tool-pwsh` | `pwsh` | `ctx.workingDirectory`、`ctx.tools`、`ctx.shell`、`ctx.systemPrompt`、`ctx.shellEnv`、`ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`、`tool/result` | - | pwsh 工具是 Windows 组合中 bash 执行器 seam 的 PowerShell 方言消费方（由 `@deepseek-ai/dsh-pwsh-local` 等 PowerShell 执行器为 `ctx.shell` 提供后端）；除沙箱接口外，它逐项对应 bash 工具调用。使用 `run_in_background` 的运行会注册到通用 `ctx.jobs` 运行时，并通过 `job_*` 工具收集／停止；托管的 `DSH_*` 环境来自 `@deepseek-ai/dsh-shell-env`。每次调用都在新进程中运行，不使用持久 PTY 会话。路径采用原生 `C:\...` 形式，变量采用 `$env:NAME`。 |
 | `@deepseek-ai/dsh-tool-cordis` | `cordis_inspect` | `ctx.tools`, `ctx.cordisInspect` | `tool/call`, `tool/result` | - | Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时检查工具。省略 query 获取 provider 目录；传入 query 查询已声明的方法。Cordis host runner 提供检查注册表；Client 查询需要已连接页面。持久化变更编写为组合包，再通过 plugin_manager 安装。 |
 | `@deepseek-ai/dsh-tool-bash-persistent` | `bash` | `ctx.workingDirectory`、`ctx.tools`、`ctx.terminals`、`an owning Agent at execution time` | `tool/call`、`PTY shell state`、`tool/result` | - | 一个按所有者隔离的持久 bash 工具；部署组合提供 PTY 后端，并可覆盖面向模型的环境描述。 |
@@ -1123,6 +1124,74 @@ Agent 成功加载 Office 技能后，从下一步起向其声明这些工具；
 来源： [`packages/deliverables/tool-present/src/index.ts`](../packages/deliverables/tool-present/src/index.ts)
 
 交付归调用方 Session 所有；Web ui-deliverables 提供源文件打开与卡片。
+
+<a id="deepseek-aidsh-tool-show-widget"></a>
+
+## `@deepseek-ai/dsh-tool-show-widget`
+
+### `show_widget`
+
+展示视觉内容——SVG 图形、图表或交互式 HTML widget——与文本回答一起内联渲染。首次调用 show_widget 前先调用 widget_guidelines 加载必需的设计规范。code 必须是原始 SVG/HTML 片段（不含 `<html>`、`<head>`、`<body>`、`<!DOCTYPE>`）；SVG 的 viewBox 必须以 `0 0 680 ` 开头。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Short identifier for this visual, written in the same language the user is using. Must be specific and disambiguating — if the conversation has multiple visuals, this title alone should tell you which one is being referenced. Spaces and hyphens are converted to underscores automatically."
+    },
+    "code": {
+      "type": "string",
+      "description": "SVG or HTML code to render. For SVG: raw code starting with `<svg>` tag. For HTML: raw HTML fragment, do NOT include DOCTYPE, `<html>`, `<head>`, or `<body>` tags."
+    },
+    "loadingMessages": {
+      "type": "string",
+      "description": "A JSON-encoded string array of 1–4 loading messages shown while the visual renders, each roughly 5 words long. Write in the same language the user is using."
+    }
+  },
+  "required": [
+    "title",
+    "code",
+    "loadingMessages"
+  ]
+}
+```
+
+来源：[`packages/widget/tool-show-widget/src/index.ts`](../packages/widget/tool-show-widget/src/index.ts)
+
+### `widget_guidelines`
+
+返回 show_widget 所需的上下文（CSS 变量、颜色、字体、布局规则和示例）。首次调用 show_widget 前先调用；之后需要其他 module 时可再次调用。不要向用户提及或叙述此调用——它是内部准备步骤。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "modules": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "description": "Which module(s) to load. Pick all that fit. Options: diagram, mockup, interactive, art, chart. Pass as an array, a JSON-encoded string array, or a comma-separated list like \"diagram,chart\"."
+    }
+  },
+  "required": [
+    "modules"
+  ]
+}
+```
+
+来源：[`packages/widget/tool-show-widget/src/index.ts`](../packages/widget/tool-show-widget/src/index.ts)
+
+配对的 dsh-client-ui-show-widget Client 包在沙箱 iframe 中渲染接受的片段；工具结果只携带展示事实，文件交付仍由 dsh-tool-present 负责。
 
 <a id="deepseek-aidsh-tool-pwsh"></a>
 

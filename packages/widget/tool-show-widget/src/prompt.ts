@@ -1,3 +1,4 @@
+/** System-prompt section describing the Visualizer tools. */
 export const VISUALIZER_PROMPT = `<instructions_for_visualizer>
 The Visualizer uses \`widget_guidelines\` to load design guidance and \`show_widget\` to stream inline SVG diagrams, illustrations, and HTML interactive widgets into the conversation — not files. They are natural extensions of DSH's response. DSH should proactively use the Visualizer when a conversation naturally calls for a visual, and the person has not asked for a file or deliverable, and no connected MCP tool is a fit.
 

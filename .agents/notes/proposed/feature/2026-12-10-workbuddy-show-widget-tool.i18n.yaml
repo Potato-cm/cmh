@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/proposed/feature/2026-12-10-workbuddy-show-widget-tool.md
 /agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool:
-  en: fbc6155888ba90bf
-  zh: 41086a1cf85cc6ef
+  en: a6ca1c4eec9b0d29
+  zh: fa4438904cbfac6f
 /agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/problem:
-  en: b80b824e0f7e5dc2
-  zh: 74860baa34e8393c
+  en: 12fde00f82edd3f5
+  zh: 8157288df95b0e90
 /agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/proposal:
-  en: 8b5d6e94ba5e7a9d
-  zh: a3c7aaac90ac5e82
+  en: 10aaa3f8df879c5b
+  zh: d9b45efd2eaae74c
 /agent-note-port-workbuddy-inline-html-svg-widgets-through-a-show-widget-tool/compatibility-boundary:
   en: 8bdee6786fc4c765
   zh: c8d6acc883de930f

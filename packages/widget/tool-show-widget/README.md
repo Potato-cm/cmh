@@ -1,5 +1,5 @@
 ---
-description: "Experimental model-facing tools that load inline widget design guidance and prepare HTML/SVG fragments for sandboxed chat rendering."
+description: "Model-facing tools that load inline widget design guidance and prepare HTML/SVG fragments for sandboxed chat rendering."
 kind: "package-reference"
 ---
 
@@ -9,12 +9,13 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-tool-show-widget` provides the Host half of the experimental inline Visualizer. It exposes `widget_guidelines`, a read-only design-guidance loader, and `show_widget`, which validates a raw HTML/SVG fragment and records presentation facts for the paired Client renderer. The tools add a Visualizer system-prompt section and two schemas to every model request when the plugin is mounted.
+`dsh-tool-show-widget` provides the Host half of the inline Visualizer. It exposes `widget_guidelines`, a read-only design-guidance loader, and `show_widget`, which validates a raw HTML/SVG fragment and records presentation facts for the paired Client renderer. The tools add a Visualizer system-prompt section and two schemas to every model request when the plugin is mounted.
 
 ## Table of Contents
 
 - [Use this package](#use-this-package)
 - [Understand the implementation](#understand-the-implementation)
+- [Dev Note](#dev-note)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 -----
@@ -63,6 +64,18 @@ Mount this plugin beside `@deepseek-ai/dsh-client-ui-show-widget` when an agent 
 | [`src/guidance-tool.ts`](src/guidance-tool.ts) | `widget_guidelines` definition |
 | [`src/show-widget.ts`](src/show-widget.ts) | `show_widget` definition and validation |
 | [`src/prompt.ts`](src/prompt.ts) | Visualizer system-prompt section |
+
+</details>
+
+-----
+
+<a id="dev-note"></a>
+## Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+The shipped Web profile mounts these tools in the standard, Cordis, and PTC presets; the minimal preset stays tools-light.
 
 </details>
 

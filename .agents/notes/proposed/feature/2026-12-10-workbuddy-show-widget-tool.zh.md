@@ -135,7 +135,7 @@ WorkBuddy 的 `widget_guidelines(modules)` 是只读 setup 工具，别名 `read
 ## Package layout
 
 ```text
-packages/experimental/tool-show-widget/
+packages/widget/tool-show-widget/
   package.json
   tsconfig.json
   README.md

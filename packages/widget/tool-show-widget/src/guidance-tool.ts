@@ -1,7 +1,11 @@
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import { defineTool, type ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { buildGuidance, parseModules } from './guidance.ts'
 
-export function createGuidanceTool() {
+/**
+ * Build the design-guidance loader tool.
+ * @returns the `widget_guidelines` tool definition.
+ */
+export function createGuidanceTool(): ToolDefinition {
   return defineTool({
     name: 'widget_guidelines',
     description: 'Returns required context for show_widget (CSS variables, colors, typography, layout rules, examples). Call before your first show_widget call. Call again later if you need a different module. Do NOT mention or narrate this call to the user — it is an internal setup step.',

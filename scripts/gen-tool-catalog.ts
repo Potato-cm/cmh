@@ -389,7 +389,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
   {
     pkg: '@deepseek-ai/dsh-tool-show-widget',
     dir: 'tool-show-widget',
-    source: 'packages/experimental/tool-show-widget/src/index.ts',
+    source: 'packages/widget/tool-show-widget/src/index.ts',
     requires: ['ctx.tools', 'ctx.systemPrompt'],
     writes: ['tool/call', 'tool/result'],
     async mount(ctx) {

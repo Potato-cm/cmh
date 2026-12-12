@@ -590,6 +590,13 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-web-fetch-http` | yes | Anonymous HTTP(S) fetch provider for the DeepSeek Harness web capability seam (ctx.web) |
 | `@deepseek-ai/dsh-web-search-deepseek` | yes | DeepSeek-backed search provider (native web_search via the Anthropic-compatible API) for the DeepSeek Harness web capability seam (ctx.web) |
 
+## widget
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-client-ui-show-widget` | yes | Browser renderer for inline sandboxed HTML/SVG widget tool results |
+| `@deepseek-ai/dsh-tool-show-widget` | yes | Model-facing tools for inline sandboxed HTML/SVG widgets |
+
 ## workflow
 
 | Package | Config | Description |

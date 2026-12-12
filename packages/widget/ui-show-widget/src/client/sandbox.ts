@@ -1,3 +1,4 @@
+/** Replayable data injected into the sandbox document. */
 export interface SandboxPayload {
   readonly code: string
   readonly title: string
@@ -46,6 +47,11 @@ function declarations(palette: Readonly<Record<string, string>>): string {
     .join(';')
 }
 
+/**
+ * Build the strict-CSP document hosting one widget fragment.
+ * @param payload - replayable widget data.
+ * @returns the sandbox document HTML.
+ */
 export function buildSandboxHtml(payload: SandboxPayload): string {
   // The library travels inside the payload, which is only data until the sandbox decides to run it:
   // a document that never names a chart executes nothing, and `escapeJson` keeps the library's own

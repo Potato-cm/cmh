@@ -1,9 +1,11 @@
+/** Screenshot data returned by the sandbox. */
 export interface CaptureResult {
   readonly dataUrl: string
   readonly width: number
   readonly height: number
 }
 
+/** Screenshot request and reply handle for one iframe. */
 export interface CaptureHandle {
   request(): Promise<CaptureResult>
   handleMessage(data: Record<string, unknown>): boolean
@@ -24,6 +26,13 @@ function requestId(): string {
   return cryptoApi.randomUUID?.() ?? `capture-${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
 
+/**
+ * Create the capture request handle for one sandboxed frame.
+ * @param post - sends a message to the sandbox.
+ * @param timeoutMs - timeout for each capture round trip.
+ * @param disposed - reports whether the frame was disposed.
+ * @returns the capture handle.
+ */
 export function createCaptureHandle(
   post: (type: string, data?: Record<string, unknown>) => void,
   timeoutMs: number,

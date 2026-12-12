@@ -135,7 +135,7 @@ The adversarial set covers parent-window scripting, SVG event handlers, outbound
 ## Package layout
 
 ```text
-packages/experimental/tool-show-widget/
+packages/widget/tool-show-widget/
   package.json
   tsconfig.json
   README.md

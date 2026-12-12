@@ -1,5 +1,6 @@
 import z from '@deepseek-ai/schemastery'
 
+/** Bounds applied to widget arguments before a tool result is recorded. */
 export interface Config {
   /** Maximum UTF-8 size in bytes of one widget fragment; a larger `code` is rejected as a correctable argument error. */
   maxCodeBytes: number
