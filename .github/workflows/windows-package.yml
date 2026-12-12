@@ -1,3 +1,4 @@
+# Registered on master; packaging workflow.
 name: Package Desktop · Windows · x64
 
 on:
