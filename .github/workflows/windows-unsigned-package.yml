@@ -53,6 +53,12 @@ jobs:
       - name: Check Windows packaging toolchain
         run: pnpm --filter @deepseek-ai/dsh-desktop run package:win:x64:unsigned --check
 
+      # Windows hosts can start the Host bundle before the tiny dsh-error entry
+      # is visible when the artifact gates overlap. Emitting them serially first
+      # gives the packaging build a complete lib/types tree.
+      - name: Build artifacts serially
+        run: pnpm run build:artifacts --profile local --serial
+
       - name: Build unsigned NSIS installer
         run: pnpm --filter @deepseek-ai/dsh-desktop run package:win:x64:unsigned
 
