@@ -55,6 +55,11 @@ describe('widget sandbox document', () => {
     expect(html).toContain('\\u003c/script>')
   })
 
+  it('insets widget content from the frame so labels do not touch its edge', () => {
+    const html = buildSandboxHtml(base)
+    expect(html).toContain('body{padding:0 12px}')
+  })
+
   it('measures content only, so the reported height can shrink with the column', () => {
     const html = buildSandboxHtml(base)
     // The document element's scrollHeight is never below the frame viewport, which would pin every

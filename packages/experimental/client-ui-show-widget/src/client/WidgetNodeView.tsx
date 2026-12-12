@@ -30,7 +30,10 @@ export const WidgetNodeView = memo(function WidgetNodeView({
   node, t, theme, maxFrameHeight, captureTimeoutMs,
 }: WidgetNodeViewProps) {
   const data = node.data
-  const { scheme, palette } = useSyncExternalStore(theme.subscribe, theme.getSnapshot)
+  const { scheme, palette } = useSyncExternalStore(
+    listener => theme.subscribe(listener),
+    () => theme.getSnapshot(),
+  )
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const bridgeRef = useRef<WidgetBridge | null>(null)
   const [height, setHeight] = useState(120)
@@ -88,14 +91,13 @@ export const WidgetNodeView = memo(function WidgetNodeView({
     bridgeRef.current?.push(data.code, data.streaming)
   }, [data.code, data.streaming, srcDoc])
 
-  // One bordered card holds the visual, and nothing else: no header, no title row. The title stays
+  // One borderless card holds the visual, and nothing else: no header, no title row. The title stays
   // the frame's accessible name, and only an error adds a row above the card.
   return (
     <div data-show-widget={data.callId}>
       {error === null ? null : <div style={{ fontSize: 12, padding: '4px 0', color: 'var(--dsw-alias-state-error-primary)' }}>{error}</div>}
       <div
         style={{
-          border: '0.5px solid var(--dsw-alias-border-l2)',
           borderRadius: 'var(--dsw-radius-lg)',
           overflow: 'hidden',
         }}

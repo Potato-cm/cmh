@@ -54,7 +54,7 @@ export function buildSandboxHtml(payload: SandboxPayload): string {
   // Documents only name a network location when the payload offers one, so a widget never reaches a
   // host that serves no chart asset; the payload's copy of the library covers that case.
   const policy = contentSecurityPolicy(payload.chartUrl === undefined ? undefined : payload.origin)
-  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${policy}"><style>:root{${declarations(payload.palette)}}html,body{margin:0;padding:0;background:transparent;color:var(--color-text-primary,#222);font:13px/1.6 system-ui,sans-serif}html{overflow:hidden}#root{min-height:1px}#root>svg{display:block;width:100%;max-width:100%;height:auto}</style></head><body><div id="root"></div><script id="payload" type="application/json">${json}</script><script>
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${policy}"><style>:root{${declarations(payload.palette)}}html,body{margin:0;padding:0;background:transparent;color:var(--color-text-primary,#222);font:13px/1.6 system-ui,sans-serif}html{overflow:hidden}body{padding:0 12px}#root{min-height:1px}#root>svg{display:block;width:100%;max-width:100%;height:auto}</style></head><body><div id="root"></div><script id="payload" type="application/json">${json}</script><script>
 (function(){
   var root = document.getElementById('root');
   var payload = JSON.parse(document.getElementById('payload').textContent || '{}');
