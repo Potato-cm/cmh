@@ -1,3 +1,4 @@
+# Registered on master; keep this file present for the default-runner build.
 name: Package Desktop · Windows · x64 · unsigned
 
 on:
