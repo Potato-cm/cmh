@@ -1,11 +1,10 @@
-/** Host palette entries a widget sandbox inherits, resolved to concrete colors the iframe can use. */
+/** Palette entries a widget sandbox inherits: fixed light-theme colors, independent of the host scheme. */
 
 /**
- * Sandbox aliases mapped to the host's design tokens. The guidance tells the
- * model to color with `--color-*`; the iframe is a separate document, so the
- * plugin resolves each host token to a concrete color and injects both names
- * there. A widget that paints `var(--color-background-primary)` then follows the
- * host scheme instead of falling back to the browser default.
+ * Sandbox aliases mapped to the host's design token names. The guidance tells the model to color
+ * with `--color-*`; the iframe is a separate document, so the plugin injects each alias and its
+ * mirrored host token as concrete colors. Values come from a fixed light theme rather than the live
+ * host document, whose tokens may be mid-transition when a frame is built.
  */
 export const PALETTE_TOKENS: Readonly<Record<string, string>> = {
   '--color-text-primary': '--dsw-alias-label-primary',
@@ -22,35 +21,35 @@ export const PALETTE_TOKENS: Readonly<Record<string, string>> = {
   '--color-warning': '--dsw-alias-state-warn-primary',
 }
 
-/** One color that is safe to interpolate into the sandbox stylesheet. */
-const SAFE_COLOR = /^[#a-z0-9(),.%\s/-]+$/iu
-
 /**
- * Resolve one host custom property to the color the browser paints with it.
- * Custom properties keep unresolved `var()` references when read directly, so
- * the probe element makes the browser perform the substitution.
- * @param token - custom property name defined on the host body.
- * @returns the computed color, or an empty string when the host does not define it.
+ * Fixed light-theme colors copied from the host's light design tokens. The sandbox mirrors a stable
+ * scheme instead of sampling the host document, whose tokens may still be mid-transition when a
+ * frame is built, producing mismatched dark text on a dark background.
  */
-function resolveColor(token: string): string {
-  const probe = document.createElement('div')
-  probe.style.cssText = `position:absolute;visibility:hidden;color:var(${token})`
-  probe.setAttribute('aria-hidden', 'true')
-  document.body.append(probe)
-  const value = getComputedStyle(probe).color
-  probe.remove()
-  return SAFE_COLOR.test(value) ? value : ''
+const LIGHT_PALETTE: Readonly<Record<string, string>> = {
+  '--color-text-primary': 'rgb(15, 17, 21)',
+  '--color-text-secondary': 'rgb(97, 102, 107)',
+  '--color-text-tertiary': 'rgb(129, 133, 140)',
+  '--color-background-primary': 'rgb(255, 255, 255)',
+  '--color-background-secondary': 'rgb(255, 255, 255)',
+  '--color-border-tertiary': 'rgba(0, 0, 0, 0.1)',
+  '--color-border-info': 'rgba(0, 0, 0, 0.04)',
+  '--color-text-info': 'rgb(65, 118, 230)',
+  '--color-accent': 'rgb(15, 17, 21)',
+  '--color-error': 'rgb(236, 19, 19)',
+  '--color-success': 'rgb(34, 197, 94)',
+  '--color-warning': 'rgb(245, 158, 11)',
 }
 
 /**
  * Resolve every sandbox alias, plus the host token each one mirrors, for injection into the iframe.
- * @returns custom property values keyed by name; unresolved entries are omitted.
+ * @returns custom property values keyed by both the sandbox alias and its host token.
  */
 export function resolvePalette(): Readonly<Record<string, string>> {
   const palette: Record<string, string> = {}
   for (const [alias, token] of Object.entries(PALETTE_TOKENS)) {
-    const value = resolveColor(token)
-    if (value !== '') {
+    const value = LIGHT_PALETTE[alias]
+    if (value !== undefined) {
       palette[alias] = value
       palette[token] = value
     }

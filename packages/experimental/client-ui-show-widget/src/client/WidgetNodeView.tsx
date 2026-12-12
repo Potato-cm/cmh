@@ -7,7 +7,6 @@ import type { WidgetThemeState } from './apply.tsx'
 import { attachWidgetBridge, type WidgetBridge } from './bridge-core.ts'
 import { chartLibrary } from './chart.ts'
 import { NS } from './locales.ts'
-import { resolvePalette } from './palette.ts'
 import { buildSandboxHtml, type SandboxPayload } from './sandbox.ts'
 
 /** Frame height and capture deadline while the Host sends none; equal the Host schema defaults. */
@@ -31,11 +30,7 @@ export const WidgetNodeView = memo(function WidgetNodeView({
   node, t, theme, maxFrameHeight, captureTimeoutMs,
 }: WidgetNodeViewProps) {
   const data = node.data
-  const { scheme } = useSyncExternalStore(theme.subscribe, theme.getSnapshot)
-  // Read the host tokens when the document is built instead of trusting a snapshot taken at boot:
-  // the app settles its theme after plugins load, so an early read paints every sandbox in the
-  // wrong scheme — dark rectangles with dark text on a light page.
-  const palette = useMemo(() => resolvePalette(), [scheme])
+  const { scheme, palette } = useSyncExternalStore(theme.subscribe, theme.getSnapshot)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const bridgeRef = useRef<WidgetBridge | null>(null)
   const [height, setHeight] = useState(120)
