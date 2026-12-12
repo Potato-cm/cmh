@@ -1,0 +1,66 @@
+name: Package Desktop · Windows · x64 · unsigned
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DSH_TELEMETRY_DISABLED: '1'
+      DSH_DESKTOP_WINDOWS_COMPRESSION_LEVEL: '3'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          cache: pnpm
+
+      # .env.windows is git-ignored. Unsigned builds still need a reverse-DNS
+      # application id and an HTTPS mandatory-update origin. Replace the
+      # origin with a service you control when you enable mandatory updates.
+      - name: Configure Windows packaging
+        run: |
+          @(
+            'DSH_DESKTOP_APP_ID=com.deepseek.dsh'
+            'DSH_DESKTOP_AUTO_UPDATE_ENV=production'
+            'DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN=https://example.com'
+          ) | Set-Content -Path apps/desktop/.env.windows -Encoding utf8NoBOM
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Windows packaging toolchain
+        run: pnpm --filter @deepseek-ai/dsh-desktop run package:win:x64:unsigned --check
+
+      - name: Build unsigned NSIS installer
+        run: pnpm --filter @deepseek-ai/dsh-desktop run package:win:x64:unsigned
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: deepseek-harness-win-x64-unsigned
+          path: |
+            apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/*.exe
+            apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/*.exe.blockmap
+          if-no-files-found: error
+          retention-days: 14
