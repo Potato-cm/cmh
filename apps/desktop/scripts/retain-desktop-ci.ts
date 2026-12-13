@@ -18,13 +18,28 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
   return value
 }
 
+const PUBLISHABLE_TARGETS = new Set<string>(['mac-arm64', 'mac-x64', 'win-x64', 'linux-x64'])
+
+function isPublishableTarget(target: string): target is 'mac-arm64' | 'mac-x64' | 'win-x64' | 'linux-x64' {
+  return PUBLISHABLE_TARGETS.has(target)
+}
+
+/** Only targets with a configured publication route may be retained for publishing. */
+function resolvePublishableBuildTarget(env: NodeJS.ProcessEnv): 'mac-arm64' | 'mac-x64' | 'win-x64' | 'linux-x64' {
+  const target = resolveDesktopBuildTarget(env)
+  if (!isPublishableTarget(target)) {
+    throw new Error(`desktop retention: ${target} has no configured publication route`)
+  }
+  return target
+}
+
 /**
  * Resolve the original machine's unique label before expensive packaging work.
  * @param env Machine identity, target and administrator-owned runner mapping.
  * @returns The exact label used by the later GitHub archival job.
  */
 export function resolveDesktopRetentionRunner(env: NodeJS.ProcessEnv): string {
-  const target = resolveDesktopBuildTarget(env)
+  const target = resolvePublishableBuildTarget(env)
   const routes = desktopPublishRunnersSchema.parse(JSON.parse(required(env, 'DESKTOP_PUBLISH_RUNNERS')))
   const route = routes[required(env, 'RUNNER_NAME')]
   if (!route || !route.target.includes(target)
@@ -41,7 +56,7 @@ export function resolveDesktopRetentionRunner(env: NodeJS.ProcessEnv): string {
  * @returns Retained directory, including explicitly qualified debugging packages.
  */
 export async function retainDesktopCi(env: NodeJS.ProcessEnv, appRoot = resolve(import.meta.dirname, '..')): Promise<string> {
-  const target = resolveDesktopBuildTarget(env)
+  const target = resolvePublishableBuildTarget(env)
   const runnerLabel = resolveDesktopRetentionRunner(env)
   const windows = target === 'win-x64'
   const linux = target === 'linux-x64'

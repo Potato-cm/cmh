@@ -111,8 +111,10 @@ describe('desktop auto-update environment', () => {
       DSH_DESKTOP_AUTO_UPDATE_ENV: 'staging',
     })).toThrow(/test.*production/u)
     expect(resolveDesktopAutoUpdateTarget('linux', 'x64')).toBe('linux-x64')
-    expect(() => resolveDesktopAutoUpdateTarget('linux', 'arm64')).toThrow(/unsupported target/u)
+    expect(resolveDesktopAutoUpdateTarget('linux', 'arm64')).toBe('linux-arm64')
+    expect(() => resolveDesktopAutoUpdateTarget('linux', 'ia32')).toThrow(/unsupported target/u)
     expect(desktopBuildRecordFilename('linux-x64')).toBe('linux-x64-release.json')
+    expect(desktopBuildRecordFilename('linux-arm64')).toBe('linux-arm64-release.json')
   })
 
   it('uses stable metadata by default and nightly metadata when explicitly selected', () => {
@@ -140,6 +142,7 @@ it.each([
   ['mac-x64', 'dsh-latest-macos-x64.dmg'],
   ['win-x64', 'dsh-latest-windows-x64.exe'],
   ['linux-x64', 'dsh-latest-linux-x64.AppImage'],
+  ['linux-arm64', 'dsh-latest-linux-arm64.AppImage'],
 ] as const)('uses the production origin for website target %s', (target, filename) => {
   expect(desktopWebsiteInstallerUrl(target)).toBe(`https://download.deepseek.com/desktop/${filename}`)
 })

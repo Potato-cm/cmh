@@ -1,0 +1,49 @@
+# Registered on master; packaging workflow.
+name: Package Desktop · Linux · arm64 · unsigned
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    env:
+      DSH_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Linux packaging toolchain
+        run: pnpm --filter @deepseek-ai/dsh-desktop run package:linux:arm64:unsigned --check
+
+      - name: Build unsigned AppImage
+        run: pnpm --filter @deepseek-ai/dsh-desktop run package:linux:arm64:unsigned
+
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: deepseek-harness-linux-arm64-unsigned
+          path: apps/desktop/.desktop-build/targets/linux-arm64/unsigned-artifacts/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
