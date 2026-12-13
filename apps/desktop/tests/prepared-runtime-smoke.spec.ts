@@ -63,3 +63,35 @@ it('smokes an x64 target verified on an arm64 build host without revalidating ag
   const environment = vi.mocked(smokeDesktopRuntime).mock.calls[0]![3]
   expect(existsSync(environment.NARB_NATIVE_CACHE_DIR!)).toBe(false)
 })
+
+it('checks sharp in the system Node runtime and skips it inside Electron on Linux', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'prepared-runtime-linux-'))
+  roots.push(root)
+  const fixture = runtimeFixture(root)
+  const target = { platform: 'linux' as const, arch: 'x64' }
+  writeDesktopRuntime(root, fixture.release, fixture.sharedPackages.map(entry => entry.name), target)
+  const descriptor = await verifyDesktopRuntime(root, fixture.release.version, target)
+  const electron = join(root, 'target-electron')
+  const resources = join(root, 'runtime')
+  const sharpRoot = join(root, 'real-dsh')
+  await smokePreparedRuntime(root, electron, resources, descriptor, sharpRoot)
+  expect(payload.mock.calls[0]![0]).toBe(electron)
+  expect(payload.mock.calls[0]![1]).toContain('--skip-sharp')
+  expect(payload.mock.calls[1]![0]).toBe(process.execPath)
+  expect(payload.mock.calls[1]![1]).toEqual([
+    expect.stringContaining('runtime-sharp-smoke.mjs'), sharpRoot,
+  ])
+  expect(smokeDesktopRuntime).toHaveBeenCalledWith(root, electron, descriptor, expect.any(Object), resources)
+})
+
+it('rejects a Linux smoke without a real sharp directory', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'prepared-runtime-linux-missing-sharp-'))
+  roots.push(root)
+  const fixture = runtimeFixture(root)
+  const target = { platform: 'linux' as const, arch: 'x64' }
+  writeDesktopRuntime(root, fixture.release, fixture.sharedPackages.map(entry => entry.name), target)
+  const descriptor = await verifyDesktopRuntime(root, fixture.release.version, target)
+  await expect(smokePreparedRuntime(root, join(root, 'electron'), join(root, 'runtime'), descriptor))
+    .rejects.toThrow(/real dsh directory/u)
+  expect(payload).not.toHaveBeenCalled()
+})

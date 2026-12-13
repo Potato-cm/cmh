@@ -118,6 +118,9 @@ async function checkSharp() {
   assert.deepEqual(decoded.data, pixel)
 }
 
+/** Whether the caller checks sharp in the system Node runtime instead of inside Electron on Linux. */
+const skipSharp = process.argv.includes('--skip-sharp')
+
 /** Exercise Domino parsing through the HTML converter and GFM plugin used by web_fetch. */
 function checkHtml() {
   const Turndown = requireRuntime('turndown')
@@ -139,8 +142,11 @@ try {
   await checkPnpm(resourcesRuntime)
   console.error('runtime payload: koffi')
   checkKoffi()
-  console.error('runtime payload: sharp')
-  await checkSharp()
+  if (skipSharp) console.error('runtime payload: sharp (deferred to system node)')
+  else {
+    console.error('runtime payload: sharp')
+    await checkSharp()
+  }
   console.error('runtime payload: html')
   checkHtml()
   console.error('runtime payload: pty')
